@@ -285,6 +285,7 @@ tbody tr.pending td{background:#fffdf5}
     <button class="tbtn primary" id="newCodeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New customer code</button>
     <button class="tbtn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
     <button class="tbtn" id="screenBtn" type="button" style="border-color:#B23A3A;color:#B23A3A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Screen customer</button>
+    <button class="tbtn" id="reportBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Monthly report</button>
   </div>
 
   <div class="tabs">
@@ -1319,6 +1320,29 @@ async function viewHist(body){
 }
 window.openScreening=openScreening; window.__scr={runScreen,qTokens,searchName,searchId};
 const btn=document.getElementById('screenBtn'); if(btn) btn.addEventListener('click',openScreening);
+})();
+</script>
+<script>
+/* MONTHLY REPORT — emails a PDF summary of any month (also sent automatically on the 1st) */
+(function(){
+  const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function open(){
+    const now=new Date(); const opts=[]; for(let k=1;k<=12;k++){ const d=new Date(now.getFullYear(),now.getMonth()-k,1); opts.push([d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),MN[d.getMonth()]+' '+d.getFullYear()]); }
+    opts.unshift([now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),'This month so far']);
+    const m=document.createElement('div'); m.className='modal-center';
+    m.innerHTML='<div class="mbox"><div class="dh"><div class="grow"><h3>Monthly report</h3><div class="sub">PDF summary emailed to '+OWNER_EMAIL+'</div></div><button class="x" id="rClose"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>'+
+      '<div class="field"><label>Month</label><select id="rMonth">'+opts.map((o,i)=>'<option value="'+o[0]+'"'+(i===1?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>'+
+      '<button class="btn" id="rGo" style="background:linear-gradient(135deg,var(--gold-lt),var(--gold))">Email me this report</button><div class="note" id="rMsg">Includes finance, customers, invoices and screening. It is also emailed automatically at 8am on the 1st of every month.</div></div>';
+    document.body.appendChild(m); m.addEventListener('click',e=>{ if(e.target===m) m.remove(); }); m.querySelector('#rClose').addEventListener('click',()=>m.remove());
+    m.querySelector('#rGo').addEventListener('click',async()=>{ const b=m.querySelector('#rGo'), msg=m.querySelector('#rMsg'); b.disabled=true; b.textContent='Building PDF…';
+      try{ const r=await sb.functions.invoke('monthly-report',{body:{month:m.querySelector('#rMonth').value}});
+        if(r.error) throw r.error; if(r.data&&r.data.error) throw new Error(r.data.error);
+        msg.style.color='var(--ok)'; msg.textContent='Sent ✓ Check '+OWNER_EMAIL+' (and spam) in a minute.';
+      }catch(e){ let t=(e&&e.message)||String(e); try{ if(e&&e.context&&e.context.json){ const j=await e.context.json(); if(j&&j.error) t=j.error; } }catch(_){}
+        msg.style.color='var(--bad)'; msg.textContent='Could not send: '+t; }
+      b.disabled=false; b.textContent='Email me this report'; });
+  }
+  const b=document.getElementById('reportBtn'); if(b) b.addEventListener('click',open);
 })();
 </script>
 </body>
