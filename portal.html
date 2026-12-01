@@ -284,6 +284,7 @@ tbody tr.pending td{background:#fffdf5}
     <button class="tbtn" id="pdfBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Excel Report</button>
     <button class="tbtn primary" id="newCodeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>New customer code</button>
     <button class="tbtn" id="logoutBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
+    <button class="tbtn" id="screenBtn" type="button" style="border-color:#B23A3A;color:#B23A3A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>Screen customer</button>
   </div>
 
   <div class="tabs">
@@ -1116,6 +1117,208 @@ async function enablePush(){
   if(!pushOK){ return; }           // e.g. iPhone Safari tab (not installed) – button stays hidden
   b.classList.remove('hide'); b.addEventListener('click',enablePush);
   navigator.serviceWorker.register('/sw.js').then(pushState_).catch(()=>{});
+})();
+</script>
+<script>
+/* ============================================================
+   CUSTOMER SCREENING — check a name / NRIC / passport against
+   uploaded PDF lists. Lists live in Supabase (screening_lists),
+   originals in Storage (screening-lists), every check is logged.
+   ============================================================ */
+(function(){
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+const PDFJS_WORKER='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const SCR={lists:null,pdfP:null};
+const STOP=new Set(['so','do','bin','binti','bte','binte','ap','al','a','s','d','o','l','p','b']);
+const e_=s=>(s==null?'':String(s)).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function daysAgo(ts){ return Math.floor((Date.now()-new Date(ts).getTime())/86400000); }
+function fmtD(ts){ return new Date(ts).toLocaleDateString('en-SG',{day:'2-digit',month:'short',year:'numeric'}); }
+function maskId(s){ s=(s||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase(); return s.length>4? s[0]+'*'.repeat(Math.max(s.length-4,0))+s.slice(-3):s; }
+
+/* ---------- PDF reading ---------- */
+function loadPdf(){
+  if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER; return Promise.resolve(window.pdfjsLib); }
+  if(SCR.pdfP) return SCR.pdfP;
+  SCR.pdfP=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=PDFJS;
+    s.onload=()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER; res(pdfjsLib); };
+    s.onerror=()=>{ SCR.pdfP=null; rej(new Error('Could not load the PDF reader. Check your internet and try again.')); };
+    document.head.appendChild(s); });
+  return SCR.pdfP;
+}
+async function readPdf(file,onProg){
+  const lib=await loadPdf(); const buf=await file.arrayBuffer();
+  const doc=await lib.getDocument({data:buf}).promise; const pages=[]; let blank=0;
+  for(let p=1;p<=doc.numPages;p++){
+    const tc=await (await doc.getPage(p)).getTextContent(); let out='',ly=null;
+    tc.items.forEach(it=>{ const y=it.transform?it.transform[5]:0;
+      if(ly!==null&&Math.abs(y-ly)>2) out+='\n'; else if(out&&!/\s$/.test(out)) out+=' ';
+      out+=it.str; if(it.hasEOL) out+='\n'; ly=y; });
+    out=out.replace(/[ \t]+/g,' ').trim(); if(out.replace(/\s/g,'').length<20) blank++;
+    pages.push(out); if(onProg) onProg(p,doc.numPages);
+  }
+  return {pages,blank,total:doc.numPages};
+}
+
+/* ---------- matching ---------- */
+function wordsOf(raw){ const out=[]; for(const m of raw.matchAll(/[\p{L}\p{N}]+/gu)) out.push({w:strip(m[0]).toLowerCase(),i:m.index,e:m.index+m[0].length}); return out; }
+function ed1(a,b){ if(a===b) return true; if(Math.abs(a.length-b.length)>1||a.length<5||b.length<5) return false;
+  let i=0,j=0,d=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;continue;} if(++d>1) return false;
+    if(a.length>b.length) i++; else if(a.length<b.length) j++; else {i++;j++;} } return d+(a.length-i)+(b.length-j)<=1; }
+function qTokens(name){ return strip(name||'').toLowerCase().split(/[^a-z0-9\u0080-\uffff]+/).filter(t=>t&&!STOP.has(t)); }
+function snippet(raw,ws,lo,hi,hl){ const a=Math.max(0,ws[lo].i-50), b=Math.min(raw.length,ws[hi].e+90);
+  let t=e_((a>0?'…':'')+raw.slice(a,b).replace(/\s+/g,' ')+(b<raw.length?'…':''));
+  hl.forEach(h=>{ if(h) t=t.replace(new RegExp('('+h.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>'); }); return t; }
+function searchName(tokens,page,raw){
+  const ws=wordsOf(raw), n=tokens.length, W=n+3, hits=[]; if(!ws.length) return hits;
+  const used=new Set();
+  for(let p=0;p<ws.length;p++){
+    if(!tokens.some(t=>ed1(ws[p].w,t))) continue;
+    const lo=Math.max(0,p-W), hi=Math.min(ws.length-1,p+W); const found=new Map(); let fuzzy=0;
+    for(let k=lo;k<=hi;k++){ for(const t of tokens){ if(found.has(t)) continue;
+      if(ws[k].w===t) found.set(t,k); else if(ed1(ws[k].w,t)){ found.set(t,k); fuzzy++; } } }
+    let level=null;
+    const exact=[...found.keys()].filter(t=>ws.slice(lo,hi+1).some(x=>x.w===t)).length;
+    if(found.size===n) level=(exact===n)?'match':'possible';
+    else if(n>=3&&found.size===n-1&&exact>=n-1) level='possible';
+    if(!level) continue;
+    const idx=[...found.values()]; const l2=Math.min(...idx), h2=Math.max(...idx);
+    if(h2-l2>W+1) continue;
+    const key=page+':'+Math.floor(l2/3); if(used.has(key)) continue; used.add(key);
+    hits.push({level,page,snippet:snippet(raw,ws,l2,h2,[...found.keys()].map(t=>ws[found.get(t)].w))});
+    if(hits.length>=20) break;
+  }
+  return hits;
+}
+function searchId(id,page,raw){
+  const ws=wordsOf(raw), hits=[]; const target=id.toUpperCase();
+  for(let p=0;p<ws.length;p++){ let cat='';
+    for(let k=p;k<Math.min(p+3,ws.length);k++){ cat+=ws[k].w.toUpperCase();
+      if(cat===target){ hits.push({level:'match',page,snippet:snippet(raw,ws,p,k,[ws[p].w,ws[k].w])}); p=k; break; }
+      if(cat.length>=target.length) break; } }
+  return hits;
+}
+function runScreen(lists,name,idno){
+  const tokens=qTokens(name), id=(idno||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase(); const res=[];
+  lists.forEach(L=>{ const hits=[]; (L.text_pages||[]).forEach((raw,pi)=>{ if(!raw) return;
+    if(id.length>=5) hits.push(...searchId(id,pi+1,raw).map(h=>({...h,by:'ID'})));
+    if(tokens.length>=2) hits.push(...searchName(tokens,pi+1,raw).map(h=>({...h,by:'Name'}))); });
+    res.push({list:L,hits}); });
+  return res;
+}
+
+/* ---------- data ---------- */
+async function loadLists(){ const r=await sb.from('screening_lists').select('*').order('uploaded_at',{ascending:false}); if(r.error) throw r.error; SCR.lists=r.data||[]; return SCR.lists; }
+function listStatus(L){ const bad=L.pages>0&&L.blank_pages/L.pages>0.5; return {unreadable:bad||L.pages===0,age:daysAgo(L.uploaded_at)}; }
+
+/* ---------- UI ---------- */
+function css(){ if(document.getElementById('scrCss')) return; const s=document.createElement('style'); s.id='scrCss';
+  s.textContent=`.scr-box{max-width:620px}.scr-tabs{display:flex;gap:6px;background:var(--line2);padding:4px;border-radius:12px;margin-bottom:16px}
+.scr-tabs button{flex:1;border:none;background:transparent;border-radius:9px;padding:9px;font-size:13px;font-weight:600;color:var(--soft)}
+.scr-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.scr-res{border-radius:14px;padding:16px 18px;margin-top:16px;border:2px solid}.scr-res h4{font-size:17px;margin-bottom:4px}
+.scr-res.match{background:#FBECEC;border-color:var(--bad);color:#7d2323}.scr-res.possible{background:#FFF6E3;border-color:#C77D0A;color:#7a4a00}.scr-res.clear{background:#EAF6F0;border-color:var(--ok);color:#1d5a40}
+.scr-hit{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:12.5px;line-height:1.55;color:var(--ink)}
+.scr-hit b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.scr-hit mark{background:#ffe08a;padding:0 1px;border-radius:2px}
+.scr-warn{background:#FFF6E3;border:1px solid #E8C777;color:#7a4a00;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-top:12px;line-height:1.5}
+.scr-li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;background:#fff}
+.scr-li .m{flex:1;min-width:0}.scr-li .n{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}.scr-li .s{font-size:11.5px;color:var(--soft)}
+.scr-li .tbtn{padding:6px 10px;font-size:12px}.scr-chip{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+.scr-chip.match{background:#FBECEC;color:var(--bad)}.scr-chip.possible{background:#FFF1D6;color:#9a5d00}.scr-chip.clear{background:#EAF6F0;color:var(--ok)}
+.scr-drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;font-size:13px;color:var(--soft);margin-bottom:12px;background:#fff}`;
+  document.head.appendChild(s); }
+function openScreening(){
+  css(); const m=document.createElement('div'); m.className='modal-center';
+  m.innerHTML=`<div class="mbox scr-box"><div class="dh"><div class="grow"><h3>Screen customer</h3><div class="sub">Check before dealing with anyone</div></div>
+    <button class="x" id="sClose"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="scr-tabs"><button class="on" data-t="check">Screen</button><button data-t="lists">Lists</button><button data-t="hist">History</button></div>
+    <div id="sBody"></div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click',e=>{ if(e.target===m) m.remove(); });
+  m.querySelector('#sClose').addEventListener('click',()=>m.remove());
+  const body=m.querySelector('#sBody'); const tab=t=>{ m.querySelectorAll('.scr-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+    ({check:viewCheck,lists:viewLists,hist:viewHist})[t](body,tab); };
+  m.querySelectorAll('.scr-tabs button').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.t)));
+  tab('check');
+}
+async function viewCheck(body,tab){
+  body.innerHTML='<div class="loading">Loading lists…</div>';
+  try{ await loadLists(); }catch(e){ body.innerHTML='<div class="scr-warn">Could not load the screening lists. Run <b>screening-setup.sql</b> in Supabase first, then reload. ('+e_(e.message||e)+')</div>'; return; }
+  const L=SCR.lists, st=L.map(listStatus); const oldest=L.length?Math.max(...st.map(s=>s.age)):0, newest=L.length?Math.min(...st.map(s=>s.age)):0;
+  let warn='';
+  if(!L.length) warn='<div class="scr-warn"><b>No lists uploaded yet.</b> Open the <b>Lists</b> tab and upload the PDF files first. A check with no lists cannot clear anyone.</div>';
+  else{ if(st.some(s=>s.unreadable)) warn+='<div class="scr-warn"><b>Some PDFs could not be read</b> (they look like scans). They are NOT being checked. Open Lists and upload a text version.</div>';
+    if(newest>31) warn+='<div class="scr-warn">Your newest list was uploaded <b>'+newest+' days ago</b>. Check whether a newer version has been issued and upload it.</div>'; }
+  body.innerHTML=`<div class="field"><label>Full name (as on NRIC / passport)</label><input id="sName" placeholder="e.g. TAN AH KOW" autocomplete="off"/></div>
+    <div class="field"><label>NRIC / FIN / passport number</label><input id="sId" placeholder="e.g. S1234567D" autocomplete="off"/></div>
+    <button class="btn" id="sGo" style="background:linear-gradient(135deg,var(--gold-lt),var(--gold))">Check against ${L.length} list${L.length==1?'':'s'}</button>
+    <div class="lmsg" id="sErr"></div>${warn}<div id="sOut"></div>
+    <div class="note">This tool searches the text of the PDF lists you uploaded. Names are compared in any order, so a match needs a manual look at the date of birth / ID in the entry shown. A clear result is only as good as the lists uploaded.</div>`;
+  const go=async()=>{ const name=body.querySelector('#sName').value.trim(), id=body.querySelector('#sId').value.trim(); const err=body.querySelector('#sErr'); err.classList.remove('show'); body.querySelector('#sOut').innerHTML='';
+    const tk=qTokens(name), idn=id.replace(/[^A-Za-z0-9]/g,'');
+    if(!name&&!id){ err.textContent='Enter a name or an ID number.'; err.classList.add('show'); return; }
+    if(name&&tk.length<2&&!idn){ err.textContent='Enter the full name (at least two words), or the ID number.'; err.classList.add('show'); return; }
+    if(idn&&idn.length<5){ err.textContent='ID number looks too short.'; err.classList.add('show'); return; }
+    if(!L.length){ err.textContent='Upload the PDF lists first (Lists tab).'; err.classList.add('show'); return; }
+    const res=runScreen(L,name,id); const all=res.flatMap(r=>r.hits.map(h=>({...h,list:r.list.name})));
+    const level=all.some(h=>h.level==='match')?'match':all.length?'possible':'clear'; const out=body.querySelector('#sOut');
+    const titles={match:'⛔ MATCH FOUND — do not deal with this person',possible:'⚠ Possible match — review before dealing',clear:'✓ No match found'};
+    const sub={match:'A name or ID in the uploaded lists matches. Confirm against the entry below. If it is the same person, do not proceed.',possible:'Similar name found. Compare date of birth, ID and other details in the entry. If you cannot rule them out, do not proceed.',clear:'Not found in '+L.filter((x,i)=>!st[i].unreadable).length+' readable list(s), newest uploaded '+fmtD(L[0].uploaded_at)+'.'};
+    out.innerHTML=`<div class="scr-res ${level}"><h4>${titles[level]}</h4><div style="font-size:13px">${sub[level]}</div>
+      ${all.slice(0,12).map(h=>`<div class="scr-hit"><b>${e_(h.list)} · page ${h.page} · ${h.by} · ${h.level==='match'?'match':'similar'}</b><br/>${h.snippet}</div>`).join('')}
+      ${all.length>12?`<div class="note">+${all.length-12} more hits not shown.</div>`:''}<div class="note" id="sSaved">Saving to screening log…</div></div>`;
+    try{ const sess=(await sb.auth.getSession()).data.session;
+      const r=await sb.from('screening_log').insert({query_name:name||null,query_id_masked:id?maskId(id):null,result:level,
+        hits:all.slice(0,12).map(h=>({list:h.list,page:h.page,by:h.by,level:h.level})),lists:L.map(x=>({name:x.name,uploaded_at:x.uploaded_at})),screened_by:sess&&sess.user?sess.user.email:null});
+      body.querySelector('#sSaved').textContent=r.error?'Could not save to the log: '+r.error.message:'Saved to screening log ✓';
+    }catch(er){ body.querySelector('#sSaved').textContent='Could not save to the log.'; }
+    out.scrollIntoView({behavior:'smooth',block:'nearest'}); };
+  body.querySelector('#sGo').addEventListener('click',go);
+  body.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{ if(e.key==='Enter') go(); }));
+}
+async function viewLists(body,tab){
+  body.innerHTML='<div class="loading">Loading…</div>'; try{ await loadLists(); }catch(e){ body.innerHTML='<div class="scr-warn">Run screening-setup.sql in Supabase first. ('+e_(e.message||e)+')</div>'; return; }
+  const draw=()=>{ body.innerHTML=`<div class="scr-drop">Upload the government PDF lists here.<br/>When they publish a new version, use <b>Replace</b> on the old one.<br/>
+      <input type="file" id="sFiles" accept="application/pdf" multiple style="margin-top:10px"/></div><div id="sStat" class="note" style="margin:0 0 10px"></div>
+    ${SCR.lists.length?SCR.lists.map(L=>{ const s=listStatus(L); return `<div class="scr-li"><div class="m"><div class="n">${e_(L.name)}</div>
+      <div class="s">${L.pages} pages · uploaded ${fmtD(L.uploaded_at)} (${s.age===0?'today':s.age+' days ago'})${s.unreadable?' · <b style="color:var(--bad)">not searchable (scanned)</b>':''}</div></div>
+      <button class="tbtn" data-a="rep" data-id="${L.id}">Replace</button><button class="tbtn" data-a="view" data-id="${L.id}">View</button><button class="tbtn" data-a="del" data-id="${L.id}" style="color:var(--bad)">Delete</button></div>`; }).join(''):'<div class="note">No lists yet.</div>'}
+    <input type="file" id="sRep" accept="application/pdf" class="hide"/>`;
+    const stat=body.querySelector('#sStat'); const say=t=>{ stat.innerHTML=t; };
+    async function ingest(file,existing){
+      say('Reading <b>'+e_(file.name)+'</b>…'); const r=await readPdf(file,(p,n)=>say('Reading <b>'+e_(file.name)+'</b> — page '+p+' of '+n));
+      const path=Date.now()+'-'+file.name.replace(/[^A-Za-z0-9._-]/g,'_'); say('Saving '+e_(file.name)+'…');
+      const up=await sb.storage.from('screening-lists').upload(path,file,{contentType:'application/pdf'}); if(up.error) throw up.error;
+      const row={source_filename:file.name,storage_path:path,pages:r.total,blank_pages:r.blank,text_pages:r.pages,uploaded_at:new Date().toISOString()};
+      if(existing){ const u=await sb.from('screening_lists').update(row).eq('id',existing.id); if(u.error) throw u.error;
+        if(existing.storage_path) await sb.storage.from('screening-lists').remove([existing.storage_path]); }
+      else{ const i=await sb.from('screening_lists').insert({...row,name:file.name.replace(/\.pdf$/i,'')}); if(i.error) throw i.error; }
+      return r; }
+    body.querySelector('#sFiles').addEventListener('change',async e=>{ const fs=[...e.target.files]; let msg='';
+      for(const f of fs){ try{ const r=await ingest(f); msg+=(r.blank/r.total>0.5?'⚠ ':'✓ ')+e_(f.name)+(r.blank/r.total>0.5?' looks scanned, cannot be searched':' ('+r.total+' pages)')+'<br/>'; }catch(er){ msg+='✗ '+e_(f.name)+': '+e_(er.message||er)+'<br/>'; } }
+      await loadLists(); draw(); body.querySelector('#sStat').innerHTML=msg; });
+    let target=null;
+    body.addEventListener('click',async e=>{ const b=e.target.closest('button[data-a]'); if(!b) return; const L=SCR.lists.find(x=>x.id===b.dataset.id); if(!L) return;
+      if(b.dataset.a==='rep'){ target=L; body.querySelector('#sRep').click(); }
+      if(b.dataset.a==='del'){ if(!confirm('Delete "'+L.name+'"? Screening will no longer check against it.')) return;
+        await sb.from('screening_lists').delete().eq('id',L.id); if(L.storage_path) await sb.storage.from('screening-lists').remove([L.storage_path]); await loadLists(); draw(); }
+      if(b.dataset.a==='view'){ const u=await sb.storage.from('screening-lists').createSignedUrl(L.storage_path,300); if(u.data&&u.data.signedUrl) window.open(u.data.signedUrl,'_blank'); } });
+    body.querySelector('#sRep').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f||!target) return;
+      try{ const r=await ingest(f,target); await loadLists(); draw(); body.querySelector('#sStat').innerHTML='✓ Replaced '+e_(target.name)+' ('+r.total+' pages)'; }catch(er){ say('✗ '+e_(er.message||er)); } });
+  }; draw();
+}
+async function viewHist(body){
+  body.innerHTML='<div class="loading">Loading…</div>'; const r=await sb.from('screening_log').select('*').order('created_at',{ascending:false}).limit(200);
+  if(r.error){ body.innerHTML='<div class="scr-warn">Run screening-setup.sql in Supabase first.</div>'; return; }
+  const rows=r.data||[]; body.innerHTML=(rows.length?`<button class="tbtn" id="sCsv" style="margin-bottom:10px">Download CSV</button>`:'')+
+    (rows.map(x=>`<div class="scr-li"><div class="m"><div class="n">${e_(x.query_name||'—')} ${x.query_id_masked?'<span class="mono" style="font-weight:400;color:var(--soft)">'+e_(x.query_id_masked)+'</span>':''}</div>
+    <div class="s">${new Date(x.created_at).toLocaleString('en-SG')}</div></div><span class="scr-chip ${x.result}">${x.result==='clear'?'Clear':x.result==='match'?'MATCH':'Possible'}</span></div>`).join('')||'<div class="note">No checks yet.</div>');
+  const c=body.querySelector('#sCsv'); if(c) c.addEventListener('click',()=>{ const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const csv=['Date,Name,ID (masked),Result,Screened by,Lists checked'].concat(rows.map(x=>[x.created_at,x.query_name,x.query_id_masked,x.result,x.screened_by,(x.lists||[]).map(l=>l.name).join('; ')].map(q).join(','))).join('\n');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='screening-log-'+new Date().toISOString().slice(0,10)+'.csv'; a.click(); });
+}
+window.openScreening=openScreening; window.__scr={runScreen,qTokens,searchName,searchId};
+const btn=document.getElementById('screenBtn'); if(btn) btn.addEventListener('click',openScreening);
 })();
 </script>
 </body>
