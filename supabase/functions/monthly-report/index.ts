@@ -150,6 +150,13 @@ async function fetchAll(sb: any, ym: string) {
   return { customers: customers.data || [], txns: txns.data || [], prevTxns: prevTxns.data || [], invoices: invoices.data || [], screenLog: screenLog.data || [], lists: lists.data || [], codes: codes.data || [], ytd: ytd.data || [] };
 }
 function prevMonth(ym: string) { const [y, m] = ym.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`; }
+async function dumpAll(sb: any) {
+  const tables = ["customers", "transactions", "invoices", "access_codes", "screening_lists", "screening_log"]; const out: Record<string, any> = { exported_at: new Date().toISOString() }; const counts: Record<string, number> = {};
+  for (const t of tables) { let rows: any[] = []; for (let from = 0; ; from += 1000) { const r = await sb.from(t).select("*").range(from, from + 999); if (r.error) { out[t + "_error"] = r.error.message; break; } rows = rows.concat(r.data || []); if (!r.data || r.data.length < 1000) break; } out[t] = rows; counts[t] = rows.length; }
+  const json = new TextEncoder().encode(JSON.stringify(out, null, 1));
+  const gz = new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  return { gz, counts };
+}
 function b64(u8: Uint8Array) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }
 
 export function emailHtml(S: any, label: string) {
@@ -158,7 +165,8 @@ export function emailHtml(S: any, label: string) {
   <div style="background:#faf3e0;border:1px solid #b8862e;border-radius:10px;padding:14px 16px;margin:0 0 16px"><div style="font-size:11px;letter-spacing:.08em;color:#6b6258">TOTAL REVENUE YEAR TO DATE</div><div style="font-size:28px;font-weight:bold;color:#b8862e">${money(S.ytdRev.revenue)}</div><div style="font-size:12px;color:#6b6258">Bought ${money(S.ytdRev.bought)} + Sold ${money(S.ytdRev.sold)} · ${S.ytdRev.n} deals</div></div>
   <table style="border-collapse:collapse;width:100%;font-size:14px">${[["Transactions", S.tx.length], ["Bought from customers", money(S.bought)], ["Sold to customers", money(S.sold)], ["Net cash flow", net], ["New customers", S.newCust.length], ["Invoices issued", S.inv.length], ["Screening checks (matches / possible)", `${S.log.length} (${S.logMatch} / ${S.logPossible})`], ["Customers without a screening record", S.unscreened.length]]
     .map((r) => `<tr><td style="padding:7px 0;border-bottom:1px solid #e9e3d7;color:#6b6258">${r[0]}</td><td style="padding:7px 0;border-bottom:1px solid #e9e3d7;text-align:right;font-weight:bold">${r[1]}</td></tr>`).join("")}</table>
-  <p style="color:#938a7e;font-size:12px;margin-top:16px">Confidential. Contains customer information.</p></div>`;
+  <p style="color:#6b6258;font-size:13px;margin-top:16px"><b>Data backup attached</b> (.json.gz): ${Object.entries(S.backupCounts || {}).map(([k, v]) => k.replace("_", " ") + " " + v).join(", ")}. Keep this email - it is a full copy of your database.</p>
+  <p style="color:#938a7e;font-size:12px;margin-top:8px">Confidential. Contains customer information.</p></div>`;
 }
 
 async function handle(req: Request) {
@@ -169,10 +177,10 @@ async function handle(req: Request) {
   if (!ok) return new Response(JSON.stringify({ error: "Not allowed" }), { status: 401 });
   let body: any = {}; try { body = await req.json(); } catch (_) {}
   const ym = /^\d{4}-\d{2}$/.test(body.month || "") ? body.month : prevMonthSGT();
-  const S = summarise(await fetchAll(sb, ym), ym); const pdf = await buildPdf(S, ym); const label = `${MONTHS[S.B.m - 1]} ${S.B.y}`;
+  const S = summarise(await fetchAll(sb, ym), ym); const pdf = await buildPdf(S, ym); const bk = await dumpAll(sb); S.backupCounts = bk.counts; const label = `${MONTHS[S.B.m - 1]} ${S.B.y}`;
   const key = Deno.env.get("RESEND_API_KEY"); if (!key) return new Response(JSON.stringify({ error: "RESEND_API_KEY is not set" }), { status: 500 });
   const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: Deno.env.get("REPORT_FROM") || "Assure Gold Reports <onboarding@resend.dev>", to: [OWNER], subject: `Assure Gold monthly report — ${label}`, html: emailHtml(S, label), attachments: [{ filename: `AssureGold-Report-${ym}.pdf`, content: b64(pdf) }] }) });
+    body: JSON.stringify({ from: Deno.env.get("REPORT_FROM") || "Assure Gold Reports <onboarding@resend.dev>", to: [OWNER], subject: `Assure Gold monthly report — ${label}`, html: emailHtml(S, label), attachments: [{ filename: `AssureGold-Report-${ym}.pdf`, content: b64(pdf) }, { filename: `AssureGold-DATA-BACKUP-${new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)}.json.gz`, content: b64(bk.gz) }] }) });
   const out = await r.text(); if (!r.ok) return new Response(JSON.stringify({ error: "Email failed: " + out }), { status: 502 });
   return new Response(JSON.stringify({ ok: true, month: ym }), { headers: { "Content-Type": "application/json" } });
 }
