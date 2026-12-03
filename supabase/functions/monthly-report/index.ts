@@ -167,6 +167,13 @@ async function handle(req: Request) {
   return new Response(JSON.stringify({ ok: true, month: ym }), { headers: { "Content-Type": "application/json" } });
 }
 /*SERVE-START*/
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 // @ts-ignore
-if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req: Request) => { try { return await handle(req); } catch (e) { return new Response(JSON.stringify({ error: String((e as any).message || e) }), { status: 500 }); } });
+if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  let res: Response;
+  try { res = await handle(req); } catch (e) { res = new Response(JSON.stringify({ error: String((e as any).message || e) }), { status: 500 }); }
+  const h = new Headers(res.headers); Object.entries(CORS).forEach(([k, v]) => h.set(k, v)); if (!h.get("Content-Type")) h.set("Content-Type", "application/json");
+  return new Response(res.body, { status: res.status, headers: h });
+});
 /*SERVE-END*/
