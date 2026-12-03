@@ -52,8 +52,10 @@ export function summarise(d: any, ym: string) {
     return !logsForMatch.some((l: any) => (l.query_name && normName(l.query_name).sort().join(" ") === tk && tk) || (l.query_id_masked && mid && l.query_id_masked === mid));
   }).map((id) => cust[id].full_name);
   const codes = d.codes.filter((c: any) => String(c.created_at).slice(0, 10) >= B.from && String(c.created_at).slice(0, 10) < B.to);
+  const yb = d.ytd.filter((t: any) => t.txn_type === "buy").reduce((s: number, t: any) => s + num(t.amount_sgd), 0), ys = d.ytd.filter((t: any) => t.txn_type !== "buy").reduce((s: number, t: any) => s + num(t.amount_sgd), 0);
+  const ytdRev = { bought: yb, sold: ys, revenue: yb + ys, n: d.ytd.length };
   return {
-    B, tx, buys, sells, nBuy: buys.length, nSell: sells.length, bought: sum(buys), sold: sum(sells), net: sum(sells) - sum(buys),
+    ytdRev, B, tx, buys, sells, nBuy: buys.length, nSell: sells.length, bought: sum(buys), sold: sum(sells), net: sum(sells) - sum(buys),
     gBuy: gram(buys), gSell: gram(sells), avgBuyPerG: wBuys.length ? sum(wBuys) / gram(wBuys) : 0, daily, top, nameOf,
     prev: { n: prevTx.length, bought: sum(prevTx.filter((t: any) => t.txn_type === "buy")), sold: sum(prevTx.filter((t: any) => t.txn_type === "sell")) },
     newCust, totalCust: d.customers.length, inv, invTotal: inv.reduce((s: number, i: any) => s + num(i.total), 0), log,
@@ -85,6 +87,11 @@ export async function buildPdf(S: any, ym: string) {
   page.drawText("ASSURE GOLD", { x: M, y: y, size: 9, font: FB, color: GOLD }); y -= 28;
   page.drawText(label, { x: M, y, size: 28, font: FB, color: INK }); y -= 22;
   text("Monthly business summary · generated " + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + " (SGT)", M, 9, F, SOFT); y -= 10;
+
+  need(80); page.drawRectangle({ x: M, y: y - 44, width: W - 2 * M, height: 62, color: rgb(0.98, 0.95, 0.88), borderColor: GOLD, borderWidth: 0.8 });
+  page.drawText(`TOTAL REVENUE YEAR TO DATE (JAN - ${MONTHS[S.B.m - 1].toUpperCase().slice(0, 3)} ${S.B.y})`, { x: M + 12, y: y + 2, size: 8, font: FB, color: SOFT });
+  page.drawText(money(S.ytdRev.revenue), { x: M + 12, y: y - 22, size: 24, font: FB, color: GOLD });
+  page.drawText(`Bought ${money(S.ytdRev.bought)} + Sold ${money(S.ytdRev.sold)}  |  ${S.ytdRev.n} deals`, { x: M + 12, y: y - 38, size: 8.5, font: F, color: SOFT }); y -= 66;
 
   h2("Financial summary");
   kv([["Transactions", String(S.tx.length)], ["Bought from customers", money(S.bought), RED], ["Sold to customers", money(S.sold), GREEN]]);
@@ -132,13 +139,15 @@ export async function buildPdf(S: any, ym: string) {
 /* ---------------- load + email ---------------- */
 async function fetchAll(sb: any, ym: string) {
   const B = monthBounds(ym); const pm = prevMonth(ym); const PB = monthBounds(pm);
-  const [customers, txns, prevTxns, invoices, screenLog, lists, codes] = await Promise.all([
+  const yStart = `${B.y}-01-01`;
+  const [customers, txns, prevTxns, invoices, screenLog, lists, codes, ytd] = await Promise.all([
     sb.from("customers").select("*").limit(5000), sb.from("transactions").select("*").gte("txn_date", B.from).lt("txn_date", B.to).limit(5000),
     sb.from("transactions").select("*").gte("txn_date", PB.from).lt("txn_date", PB.to).limit(5000),
     sb.from("invoices").select("invoice_no,invoice_date,customer_name,total,created_at").gte("invoice_date", B.from).lt("invoice_date", B.to).limit(2000),
     sb.from("screening_log").select("*").gte("created_at", new Date(new Date(B.fromTs).getTime() - 31 * 86400000).toISOString()).lt("created_at", B.toTs).order("created_at", { ascending: false }).limit(5000),
-    sb.from("screening_lists").select("id,name,pages,uploaded_at"), sb.from("access_codes").select("*").limit(5000)]);
-  return { customers: customers.data || [], txns: txns.data || [], prevTxns: prevTxns.data || [], invoices: invoices.data || [], screenLog: screenLog.data || [], lists: lists.data || [], codes: codes.data || [] };
+    sb.from("screening_lists").select("id,name,pages,uploaded_at"), sb.from("access_codes").select("*").limit(5000),
+    sb.from("transactions").select("txn_type,amount_sgd").gte("txn_date", yStart).lt("txn_date", B.to).limit(50000)]);
+  return { customers: customers.data || [], txns: txns.data || [], prevTxns: prevTxns.data || [], invoices: invoices.data || [], screenLog: screenLog.data || [], lists: lists.data || [], codes: codes.data || [], ytd: ytd.data || [] };
 }
 function prevMonth(ym: string) { const [y, m] = ym.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`; }
 function b64(u8: Uint8Array) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); }
@@ -146,6 +155,7 @@ function b64(u8: Uint8Array) { let s = ""; for (let i = 0; i < u8.length; i += 0
 export function emailHtml(S: any, label: string) {
   const net = (S.net < 0 ? "-" : "") + money(Math.abs(S.net));
   return `<div style="font-family:Arial,sans-serif;color:#1c1814;max-width:520px"><h2 style="margin:0 0 4px">Assure Gold · ${label}</h2><p style="color:#6b6258;margin:0 0 16px">Your monthly report is attached as a PDF.</p>
+  <div style="background:#faf3e0;border:1px solid #b8862e;border-radius:10px;padding:14px 16px;margin:0 0 16px"><div style="font-size:11px;letter-spacing:.08em;color:#6b6258">TOTAL REVENUE YEAR TO DATE</div><div style="font-size:28px;font-weight:bold;color:#b8862e">${money(S.ytdRev.revenue)}</div><div style="font-size:12px;color:#6b6258">Bought ${money(S.ytdRev.bought)} + Sold ${money(S.ytdRev.sold)} · ${S.ytdRev.n} deals</div></div>
   <table style="border-collapse:collapse;width:100%;font-size:14px">${[["Transactions", S.tx.length], ["Bought from customers", money(S.bought)], ["Sold to customers", money(S.sold)], ["Net cash flow", net], ["New customers", S.newCust.length], ["Invoices issued", S.inv.length], ["Screening checks (matches / possible)", `${S.log.length} (${S.logMatch} / ${S.logPossible})`], ["Customers without a screening record", S.unscreened.length]]
     .map((r) => `<tr><td style="padding:7px 0;border-bottom:1px solid #e9e3d7;color:#6b6258">${r[0]}</td><td style="padding:7px 0;border-bottom:1px solid #e9e3d7;text-align:right;font-weight:bold">${r[1]}</td></tr>`).join("")}</table>
   <p style="color:#938a7e;font-size:12px;margin-top:16px">Confidential. Contains customer information.</p></div>`;
