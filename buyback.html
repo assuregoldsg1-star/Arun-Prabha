@@ -610,6 +610,8 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
       <div><strong>ASSURE GOLD</strong><span>Singapore&#8217;s Certified Preloved Gold Dealer</span></div>
     </div>
     <nav class="foot-nav" aria-label="Footer">
+      <a href="/sell-916-gold-singapore.html">Sell 916 Gold</a>
+      <a href="/gold-price-today-singapore">Gold Price Today</a>
       <a href="/">Home</a>
         <a href="buyback.html">Buyback</a>
       <a href="/#trust">Trust &amp; Licence</a>
@@ -857,13 +859,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </script>
 <script>
-/* Count contact clicks without sending phone numbers or message contents. */
+/* Count leads by channel without sending phone numbers or message contents.
+   contact_method: whatsapp | phone | calculator (WhatsApp tapped from a price calculator)
+   placement: nav | floating_button | footer | the section id the link sits in */
 document.addEventListener('click', function(event) {
   var link = event.target.closest && event.target.closest('a[href]');
   if (!link || typeof gtag !== 'function') return;
   var href = link.getAttribute('href') || '';
   var method = /^https:\/\/wa\.me\//i.test(href) ? 'whatsapp' : (/^tel:/i.test(href) ? 'phone' : '');
-  if (method) gtag('event', 'contact_click', {contact_method: method, page_path: location.pathname});
+  if (!method) return;
+  if (link.id === 'calcWaBtn' || link.closest('[data-lead="calculator"]')) method = 'calculator';
+  var sec = link.closest('section[id]');
+  var placement = link.closest('header') ? 'nav' : (link.classList.contains('fab') ? 'floating_button' : (link.closest('footer') ? 'footer' : (sec ? sec.id : 'page')));
+  gtag('event', 'contact_click', {contact_method: method, placement: placement, page_path: location.pathname});
 });
 </script>
 </body>

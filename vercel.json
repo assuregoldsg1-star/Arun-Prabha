@@ -1,6 +1,16 @@
 {
   "redirects": [
-    { "source": "/:path(.*)", "has": [{ "type": "host", "value": "www.assuregold.sg" }], "destination": "https://assuregold.sg/:path", "permanent": true },
+    {
+      "source": "/:path(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.assuregold.sg"
+        }
+      ],
+      "destination": "https://assuregold.sg/:path",
+      "permanent": true
+    },
     {
       "source": "/collection.html",
       "destination": "/",
@@ -42,6 +52,11 @@
       "source": "/delivery",
       "destination": "/",
       "permanent": true
+    },
+    {
+      "source": "/api/_price/:path*",
+      "destination": "/gold-price-today-singapore",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -54,6 +69,24 @@
         }
       ],
       "destination": "/hub.html"
+    },
+    {
+      "source": "/gold-price-today-singapore",
+      "destination": "/api/gold-price?lang=en"
+    },
+    {
+      "source": "/zh/gold-price-today-singapore",
+      "destination": "/api/gold-price?lang=zh"
+    },
+    {
+      "source": "/ms/gold-price-today-singapore",
+      "destination": "/api/gold-price?lang=ms"
     }
-  ]
+  ],
+  "functions": {
+    "api/gold-price.js": {
+      "includeFiles": "{api/_price/**,index.html,buyback.html}",
+      "maxDuration": 10
+    }
+  }
 }

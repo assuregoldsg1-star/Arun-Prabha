@@ -352,7 +352,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 </header>
 <main class="cmp wide"><h1>Preloved gold rope chains in Singapore</h1>
 <p class="ans"><strong>Preloved 916 gold costs less than new.</strong> At Assure Gold you pay no GST and no making charges, only the gold: today&#8217;s per-gram price times the weight. Every piece is XRF-tested, and you can watch it done.</p>
-<p>All chains are 60 cm. Prices below use today&#8217;s 916 gold rate plus S$<span id="pjAdd">20</span> per gram for preloved pieces, shown as a nett price. They update live from the gold price (<span id="pjUpd">indicative until the live rate loads</span>). View in person at 119A Canberra Crescent by appointment, or <a href="buyback.html#trade-in-916">trade in your old gold</a> for S$<span id="pjTrade">10</span> more per gram.</p>
+<p>Each chain&#8217;s length is listed with it. Prices below use today&#8217;s 916 gold rate plus S$<span id="pjAdd">12</span> per gram for preloved pieces, shown as a nett price. They update live from the gold price (<span id="pjUpd">indicative until the live rate loads</span>). View in person at 119A Canberra Crescent by appointment, or <a href="buyback.html#trade-in-916">trade in your old gold</a> for S$<span id="pjTrade">10</span> more per gram.</p>
 <div class="pjg" id="pjGrid">
 <!-- AG-PJ:START snapshot=134.54 -->
 <article class="pj"><img src="assets/images/products/preloved-mwqpoetx.jpg" alt="Rope Chain 20 grams, 916 gold" loading="lazy" width="400" height="400"/><div class="pj-b"><h3>Rope Chain 20 grams</h3><p class="pj-s">66 cm · 916 · 22K · XRF-tested</p><p class="pj-p">S$2,931</p><p class="pj-r">S$146.54 per gram nett</p><a class="pj-wa" target="_blank" rel="noopener" href="https://wa.me/6593430242?text=Hi%20Assure%20Gold%2C%20I%20am%20interested%20in%20the%20916%20Rope%20Chain%2C%2060%20cm%2C%2020%20grams.">Enquire now</a></div></article>
@@ -404,6 +404,8 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
       <div><strong>ASSURE GOLD</strong><span>Singapore&#8217;s Certified Preloved Gold Dealer</span></div>
     </div>
     <nav class="foot-nav" aria-label="Footer">
+      <a href="/sell-916-gold-singapore.html">Sell 916 Gold</a>
+      <a href="/gold-price-today-singapore">Gold Price Today</a>
       <a href="/">Home</a>
         <a href="buyback.html">Buyback</a>
       <a href="/preloved-gold-jewellery-singapore.html">Preloved Jewellery</a>
@@ -426,13 +428,19 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 </a><script>window.addEventListener("scroll",function(){document.getElementById("nav").classList.toggle("scrolled",window.scrollY>20)},{passive:true});</script>
 
 <script>
-/* Count contact clicks without sending phone numbers or message contents. */
+/* Count leads by channel without sending phone numbers or message contents.
+   contact_method: whatsapp | phone | calculator (WhatsApp tapped from a price calculator)
+   placement: nav | floating_button | footer | the section id the link sits in */
 document.addEventListener('click', function(event) {
   var link = event.target.closest && event.target.closest('a[href]');
   if (!link || typeof gtag !== 'function') return;
   var href = link.getAttribute('href') || '';
   var method = /^https:\/\/wa\.me\//i.test(href) ? 'whatsapp' : (/^tel:/i.test(href) ? 'phone' : '');
-  if (method) gtag('event', 'contact_click', {contact_method: method, page_path: location.pathname});
+  if (!method) return;
+  if (link.id === 'calcWaBtn' || link.closest('[data-lead="calculator"]')) method = 'calculator';
+  var sec = link.closest('section[id]');
+  var placement = link.closest('header') ? 'nav' : (link.classList.contains('fab') ? 'floating_button' : (link.closest('footer') ? 'footer' : (sec ? sec.id : 'page')));
+  gtag('event', 'contact_click', {contact_method: method, placement: placement, page_path: location.pathname});
 });
 </script>
 </body>
