@@ -94,6 +94,23 @@ button{font:inherit;cursor:pointer}
 .stat .v small{font-size:13px;color:var(--soft);font-weight:400}
 .stat.buy .v{color:var(--buy)} .stat.sell .v{color:var(--sell)}
 .stat .d{font-size:11px;color:var(--soft2);margin-top:3px}
+/* gold by purity panel (Transactions tab) */
+.gp{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.gp-h{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.gp-h .k{font-size:11px;font-weight:600;color:var(--soft);letter-spacing:.04em;text-transform:uppercase}
+.gp-h .d{font-size:11px;color:var(--soft2)}
+.gp-t{width:100%;border-collapse:collapse}
+.gp-t th{font-size:11px;font-weight:600;color:var(--soft);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.04em}
+.gp-t th:first-child,.gp-t td:first-child{text-align:left}
+.gp-t td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:'Space Mono',monospace;font-size:15px;font-weight:700;vertical-align:top}
+.gp-t td:first-child{font-family:inherit;font-size:14px}
+.gp-t td span{display:block;font-family:Inter,system-ui,sans-serif;font-size:10.5px;font-weight:400;color:var(--soft2);margin-top:2px}
+.gp-t td.buy{color:var(--buy)} .gp-t td.sell{color:var(--sell)}
+.gp-t tr.tot td{border-bottom:none;background:#faf8f3}
+.gp-t tr:last-child td{border-bottom:none}
+.gp-empty,.gp-note{font-size:12px;color:var(--soft2);margin-top:8px}
+@media(max-width:430px){.gp{padding:12px}.gp-t td{font-size:13px;padding:9px 4px}.gp-t th{padding:6px 4px}}
+
 
 /* table */
 .panel{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -564,7 +581,8 @@ function renderTransactions(){
   $('stats').innerHTML = card('Transactions', rows.length, periodLabel())
     + cardC('Bought from customers','buy', money(sum(buys)), buys.length+' txns')
     + cardC('Sold to customers','sell', money(sum(sells)), sells.length+' txns')
-    + card('Net cash flow', (sum(sells)-sum(buys)>=0?'+':'−')+money(Math.abs(sum(sells)-sum(buys))), 'sold − bought');
+    + card('Net cash flow', (sum(sells)-sum(buys)>=0?'+':'−')+money(Math.abs(sum(sells)-sum(buys))), 'sold − bought')
+    + goldByPurityHtml(buys, sells);
   if(!rows.length){ $('panel').innerHTML=emptyBox('No transactions in this period','Open a customer to log a buy or sell.'); return; }
   let h='<table><thead><tr><th>Date</th><th>Customer</th><th class="hideS">Item</th><th>Type</th><th style="text-align:right">Amount</th><th></th></tr></thead><tbody>';
   rows.forEach(t=>{
@@ -603,6 +621,34 @@ function renderCodes(){
 }
 
 function periodLabel(){ return {today:'today',week:'this week',month:'this month',all:'all time',custom:'selected range'}[state.range]; }
+/* GOLD BY PURITY — grams bought / sold / net for the selected period.
+   Purities with no buys or sells in the period are hidden. */
+function goldByPurityHtml(buys, sells){
+  const ORDER=['999','916','750','585','Other',''];
+  const g=a=>a.reduce((s,t)=>s+(Number(t.weight_g)||0),0);
+  const key=t=>{ const p=(t.purity||'').trim(); return ORDER.includes(p)?p:'Other'; };
+  const fmtG=n=>n.toLocaleString('en-SG',{minimumFractionDigits:2,maximumFractionDigits:2})+' g';
+  const rowsP=ORDER.map(p=>{
+    const b=buys.filter(t=>key(t)===p), s=sells.filter(t=>key(t)===p);
+    return {p, b, s, bg:g(b), sg:g(s)};
+  }).filter(r=>r.b.length||r.s.length);
+  const noW=[...buys,...sells].filter(t=>!(Number(t.weight_g)>0)).length;
+  let h='<div class="gp"><div class="gp-h"><div class="k">Gold by purity</div><div class="d">grams, '+esc(periodLabel())+'</div></div>';
+  if(!rowsP.length){ return h+'<div class="gp-empty">No gold bought or sold in this period.</div></div>'; }
+  h+='<table class="gp-t"><thead><tr><th>Purity</th><th>Bought</th><th>Sold</th><th>Net<br><span style="font-weight:400;text-transform:none;letter-spacing:0">bought − sold</span></th></tr></thead><tbody>';
+  const line=(label,bg,sg,bn,sn,cls)=>{
+    const net=bg-sg;
+    return `<tr class="${cls||''}"><td><b>${label}</b></td>
+      <td class="buy">${fmtG(bg)}<span>${bn} txns</span></td>
+      <td class="sell">${fmtG(sg)}<span>${sn} txns</span></td>
+      <td class="net">${net>0?'+':net<0?'−':''}${fmtG(Math.abs(net))}</td></tr>`;
+  };
+  rowsP.forEach(r=>{ h+=line(r.p===''?'Not set':(r.p==='Other'?'Other':r.p), r.bg, r.sg, r.b.length, r.s.length); });
+  if(rowsP.length>1) h+=line('All purities', g(buys), g(sells), buys.length, sells.length, 'tot');
+  h+='</tbody></table>';
+  if(noW) h+=`<div class="gp-note">${noW} transaction${noW>1?'s have':' has'} no weight entered and ${noW>1?'are':'is'} counted as 0 g.</div>`;
+  return h+'</div>';
+}
 function card(k,v,d){ return `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d||''}</div></div>`; }
 function cardC(k,c,v,d){ return `<div class="stat ${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d||''}</div></div>`; }
 function emptyBox(t,s){ return `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7l-2-2H5a2 2 0 0 0-2 2Z"/></svg><b>${t}</b>${s}</div>`; }
