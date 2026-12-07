@@ -19,7 +19,7 @@ var path = require('path');
 
 var ROOT = process.cwd();
 var FALLBACK_999 = 146.88;           // same fallback as buyback.html
-var PURITY = { '999': 0.999, '916': 0.916, '750': 0.750, '585': 0.585 };
+var PURITY = { '999': 0.999, '916': 0.916, '850': 0.850, '750': 0.750, '585': 0.585, '375': 0.375 };
 var DEFAULT_MARGIN = { '999': 10, '916': 6, '850': 15, '750': 15, '585': 15, '375': 15 };
 var DEFAULT_PRELOVED = 12;
 
@@ -106,8 +106,9 @@ module.exports = async function (req, res) {
   var now = new Date();
   var d = sgtParts(now);
 
-  // Live: cache 15 min at the edge. Fallback: cache 1 min so it recovers fast.
-  res.setHeader('Cache-Control', s.live ? 'public, s-maxage=900, stale-while-revalidate=3600' : 'public, s-maxage=60');
+  // One shared snapshot for every page: cache 60s at the edge (short, so all pages
+  // stay on the same rate). Fallback: cache 30s so it recovers fast.
+  res.setHeader('Cache-Control', s.live ? 'public, s-maxage=60, stale-while-revalidate=30' : 'public, s-maxage=30');
 
   if (req.query && req.query.format === 'json') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -115,7 +116,7 @@ module.exports = async function (req, res) {
     res.status(200).send(JSON.stringify({
       live: s.live, updated: now.toISOString(),
       spot999: +p.spot999.toFixed(2), market916: +p.market916.toFixed(2),
-      buyback: { '999': +p.buyback['999'].toFixed(2), '916': +p.buyback['916'].toFixed(2), '750': +p.buyback['750'].toFixed(2), '585': +p.buyback['585'].toFixed(2) },
+      buyback: Object.keys(p.buyback).reduce(function (o, k) { o[k] = +p.buyback[k].toFixed(2); return o; }, {}),
       preloved916: +p.preloved916.toFixed(2)
     }));
     return;

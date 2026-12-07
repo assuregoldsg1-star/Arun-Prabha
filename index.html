@@ -1057,7 +1057,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   var BRANDNEW=[];
   /* AG-COLLECTION:END */
   var BB_MARGIN = { '999':10, '916':2, '850':15, '750':15, '585':15, '375':15 };
-  var rate916=null, mode='preloved', shown=CFG.page;
+  var rate916=null, BB_API=null, mode='preloved', shown=CFG.page;
   function $(id){return document.getElementById(id);}
   function money(n,d){return n.toLocaleString('en-SG',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
   function wa(msg){return 'https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(msg);}
@@ -1068,7 +1068,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
     var p=perGram('preloved'), b=perGram('brandnew');
     var up=p===null?'S$ \u2014':'S$ '+money(p,2), ub=b===null?'S$ \u2014':'S$ '+money(b,2);
     var r999=rate916===null?null:rate916/CFG.purity;
-    function bb(p,k){ return r999===null?'S$ \u2014':'S$ '+money(r999*p-(BB_MARGIN[k]||0),2); }
+    function bb(p,k){ if(BB_API&&BB_API[k]!==undefined) return 'S$ '+money(BB_API[k],2); return r999===null?'S$ \u2014':'S$ '+money(r999*p-(BB_MARGIN[k]||0),2); }
     setText('prBB916',bb(0.916,'916')); setText('prBB999',bb(0.999,'999'));
     setText('prPreloved',up); setText('prBrandNew',ub); setText('prCustom',ub); setText('prCustomH',ub);
     Array.prototype.forEach.call(document.querySelectorAll('[data-trade]'),function(e){e.textContent=CFG.tradein;});
@@ -1101,13 +1101,10 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   }
   async function fetchRate(){
     try{
-      var g=await fetch('https://api.gold-api.com/price/XAU'); if(!g.ok) throw new Error('gold');
-      var gd=await g.json(); if(!gd.price||gd.price<500) throw new Error('bad price');
-      var fx=1.338;
-      try{ var f=await fetch('https://open.er-api.com/v6/latest/USD');
-        if(f.ok){ var fd=await f.json(); var s=fd.rates&&fd.rates.SGD; if(s&&s>1.2&&s<1.6) fx=s; } }catch(e2){}
-      rate916=((gd.price*fx)/31.1035)*CFG.purity;
-      status(true);
+      var g=await fetch('/api/gold-price?format=json',{cache:'no-store'}); if(!g.ok) throw new Error('gold');
+      var gd=await g.json(); if(!gd||!(gd.market916>0)) throw new Error('bad price');
+      rate916=gd.market916; BB_API=gd.buyback||null;
+      status(!!gd.live);
     }catch(e){ status(false); }
     renderPrices(); renderGrid();
   }

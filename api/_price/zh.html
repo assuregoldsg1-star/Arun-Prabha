@@ -422,7 +422,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
     set('bb916_10g',fmt(j.buyback['916']*10,0));set('bb916_20g',fmt(j.buyback['916']*20,0));set('bb916_50g',fmt(j.buyback['916']*50,0));set('pre916_20g',fmt(j.preloved916*20,0));
     set('time',new Intl.DateTimeFormat('en-SG',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Singapore'}).format(new Date()));
   }catch(e){}}
-  setInterval(go,60000);
+  go();setInterval(go,60000);
 })();
 </script>
 </main>

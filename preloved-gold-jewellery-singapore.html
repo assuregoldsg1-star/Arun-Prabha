@@ -391,8 +391,8 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
     Array.prototype.forEach.call(document.querySelectorAll('.pjTrade2'),function(e){e.textContent=CFG.tradein;});
   }
   render();
-  (async function(){try{var g=await fetch('https://api.gold-api.com/price/XAU');var gd=await g.json();if(!gd.price||gd.price<500)return;var fx=1.338;try{var f=await fetch('https://open.er-api.com/v6/latest/USD');var fd=await f.json();if(fd.rates&&fd.rates.SGD>1.2&&fd.rates.SGD<1.6)fx=fd.rates.SGD}catch(e){}
-    live=gd.price*fx/31.1035*CFG.purity; render();
+  (async function(){try{var g=await fetch('/api/gold-price?format=json',{cache:'no-store'});var gd=await g.json();if(!gd||!(gd.market916>0))return;
+    live=gd.market916; render();
     document.getElementById('pjUpd').textContent='updated '+new Date().toLocaleString('en-SG',{timeZone:'Asia/Singapore',hour:'2-digit',minute:'2-digit',hour12:false})+' SGT';}catch(e){}})();
 })();
 </script>
