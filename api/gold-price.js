@@ -40,7 +40,31 @@ function readPrelovedPremium() {
   return m ? parseFloat(m[1]) : DEFAULT_PRELOVED;
 }
 
+// Plain Node https request: works on every Node version, even ones
+// without a global fetch(). Used first; fetch() is the backup.
+var https = require('https');
+function httpsJSON(url, ms) {
+  return new Promise(function (resolve, reject) {
+    var req = https.get(url, { headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; AssureGold/1.0)' } }, function (r) {
+      if (r.statusCode < 200 || r.statusCode >= 300) { r.resume(); reject(new Error('HTTP ' + r.statusCode)); return; }
+      var body = '';
+      r.setEncoding('utf8');
+      r.on('data', function (c) { body += c; });
+      r.on('end', function () { try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('bad JSON')); } });
+    });
+    req.setTimeout(ms || 4000, function () { req.destroy(new Error('timeout')); });
+    req.on('error', reject);
+  });
+}
+
 async function fetchJSON(url, ms) {
+  try { return await httpsJSON(url, ms); } catch (e1) {
+    if (typeof fetch !== 'function') throw e1;
+    try { return await fetchJSONviaFetch(url, ms); } catch (e2) { throw new Error(e1.message + ' / ' + e2.message); }
+  }
+}
+
+async function fetchJSONviaFetch(url, ms) {
   var ctl = new AbortController();
   var t = setTimeout(function () { ctl.abort(); }, ms || 4000);
   try {
@@ -85,7 +109,7 @@ async function spot999() {
     if (sane999(b)) return { perGram: b, live: true, source: 'goldprice' };
   }
   console.error('[gold-price] no live source:', errs.join(' | ') || 'invalid data');
-  return { perGram: FALLBACK_999, live: false, source: 'fallback' };
+  return { perGram: FALLBACK_999, live: false, source: 'fallback', errors: errs };
 }
 
 function compute(spot, margins, premium) {
@@ -139,7 +163,8 @@ module.exports = async function (req, res) {
       spot999: +p.spot999.toFixed(2), market916: +p.market916.toFixed(2),
       buyback: Object.keys(p.buyback).reduce(function (o, k) { o[k] = +p.buyback[k].toFixed(2); return o; }, {}),
       preloved916: +p.preloved916.toFixed(2),
-      margins: margins, premium: premium, source: s.source   // lets the browser recompute if live:false
+      margins: margins, premium: premium, source: s.source,  // lets the browser recompute if live:false
+      errors: s.errors || undefined
     }));
     return;
   }
