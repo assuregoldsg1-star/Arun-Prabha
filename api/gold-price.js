@@ -107,7 +107,7 @@ async function spot999() {
   function fromUsdOz(usd, src) {
     if (!(usd > 500) || !fx) return null;
     var v = (usd * fx) / 31.1035;
-    return sane999(v) ? { perGram: v, live: true, source: src } : null;
+    return sane999(v) ? { perGram: v, live: true, source: src, errors: errs } : null;
   }
 
   var g = val(0);
