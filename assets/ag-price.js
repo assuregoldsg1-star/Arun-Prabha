@@ -26,15 +26,18 @@
   function sane999(v) { return v > 60 && v < 400; } /* S$/g sanity range */
 
   async function browserSpot999() {
+    /* gold-api.com spot first; Coinbase PAXG (gold-backed token) as backup */
     var res = await Promise.allSettled([
       getJSON('https://api.gold-api.com/price/XAU'),
-      getJSON('https://open.er-api.com/v6/latest/USD')
+      getJSON('https://open.er-api.com/v6/latest/USD'),
+      getJSON('https://api.coinbase.com/v2/prices/PAXG-USD/spot')
     ]);
-    var g = res[0].status === 'fulfilled' ? res[0].value : null;
-    var f = res[1].status === 'fulfilled' ? res[1].value : null;
+    var val = function (i) { return res[i].status === 'fulfilled' ? res[i].value : null; };
+    var g = val(0), f = val(1), c = val(2);
     var fx = f && f.rates && f.rates.SGD;
-    if (!(g && g.price > 500) || !(fx > 1.1 && fx < 1.7)) throw new Error('browser feed failed');
-    var v = (g.price * fx) / 31.1035;
+    var usd = (g && g.price > 500) ? g.price : (c && c.data && parseFloat(c.data.amount));
+    if (!(usd > 500) || !(fx > 1.1 && fx < 1.7)) throw new Error('browser feed failed');
+    var v = (usd * fx) / 31.1035;
     if (!sane999(v)) throw new Error('bad browser price');
     return v;
   }

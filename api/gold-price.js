@@ -43,14 +43,14 @@ function readPrelovedPremium() {
 // Plain Node https request: works on every Node version, even ones
 // without a global fetch(). Used first; fetch() is the backup.
 var https = require('https');
-function httpsJSON(url, ms) {
+function httpsJSON(url, ms, asText) {
   return new Promise(function (resolve, reject) {
-    var req = https.get(url, { headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; AssureGold/1.0)' } }, function (r) {
+    var req = https.get(url, { headers: { 'Accept': asText ? 'text/csv,*/*' : 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; AssureGold/1.0)' } }, function (r) {
       if (r.statusCode < 200 || r.statusCode >= 300) { r.resume(); reject(new Error('HTTP ' + r.statusCode)); return; }
       var body = '';
       r.setEncoding('utf8');
       r.on('data', function (c) { body += c; });
-      r.on('end', function () { try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('bad JSON')); } });
+      r.on('end', function () { if (asText) { resolve(body); return; } try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('bad JSON')); } });
     });
     req.setTimeout(ms || 4000, function () { req.destroy(new Error('timeout')); });
     req.on('error', reject);
@@ -76,19 +76,24 @@ async function fetchJSONviaFetch(url, ms) {
 
 function sane999(v) { return v > 60 && v < 400; } // S$ per gram sanity range
 
-// All sources are fetched at the same time (so the page stays fast) and the
-// first good one wins, in this order:
-//   A) gold-api.com (USD/oz) x live USD->SGD (open.er-api.com, then frankfurter.app)
-//   B) goldprice.org (already in SGD/oz)
-// If every source fails we use FALLBACK_999 and report live:false; the
-// browser then tries gold-api.com itself (assets/ag-price.js).
+// All sources are fetched at the same time (so the page stays fast).
+// The first valid one in this order wins:
+//   1) gold-api.com spot (USD/oz)                  x live USD->SGD
+//   2) Stooq XAUUSD spot (USD/oz, CSV)             x live USD->SGD
+//   3) goldprice.org (already SGD/oz)
+//   4) Coinbase PAXG (gold-backed token, USD/oz)   x live USD->SGD  (last resort; ~0.5% below spot)
+// USD->SGD: open.er-api.com, then frankfurter.app.
+// If every source fails we use FALLBACK_999 and report live:false (+ errors);
+// the browser then tries itself (assets/ag-price.js).
 async function spot999() {
-  var names = ['gold-api', 'er-api', 'frankfurter', 'goldprice'];
+  var names = ['gold-api', 'er-api', 'frankfurter', 'goldprice', 'stooq', 'coinbase-paxg'];
   var res = await Promise.allSettled([
     fetchJSON('https://api.gold-api.com/price/XAU'),
     fetchJSON('https://open.er-api.com/v6/latest/USD'),
     fetchJSON('https://api.frankfurter.app/latest?from=USD&to=SGD'),
-    fetchJSON('https://data-asg.goldprice.org/dbXRates/SGD')
+    fetchJSON('https://data-asg.goldprice.org/dbXRates/SGD'),
+    httpsJSON('https://stooq.com/q/l/?s=xauusd&f=sd2t2ohlc&h&e=csv', 4000, true),
+    fetchJSON('https://api.coinbase.com/v2/prices/PAXG-USD/spot')
   ]);
   var val = function (i) { return res[i].status === 'fulfilled' ? res[i].value : null; };
   var errs = [];
@@ -97,17 +102,34 @@ async function spot999() {
   var fx = null, e1 = val(1), e2 = val(2);
   if (e1 && e1.rates && e1.rates.SGD > 1.1 && e1.rates.SGD < 1.7) fx = e1.rates.SGD;
   else if (e2 && e2.rates && e2.rates.SGD > 1.1 && e2.rates.SGD < 1.7) fx = e2.rates.SGD;
+  if (!fx) errs.push('no USD/SGD rate');
+
+  function fromUsdOz(usd, src) {
+    if (!(usd > 500) || !fx) return null;
+    var v = (usd * fx) / 31.1035;
+    return sane999(v) ? { perGram: v, live: true, source: src } : null;
+  }
 
   var g = val(0);
-  if (g && g.price > 500 && fx) {
-    var a = (g.price * fx) / 31.1035;
-    if (sane999(a)) return { perGram: a, live: true, source: 'gold-api' };
+  var out = fromUsdOz(g && g.price, 'gold-api');
+  if (out) return out;
+
+  var csv = val(4);
+  if (typeof csv === 'string') {
+    // Symbol,Date,Time,Open,High,Low,Close
+    var lines = csv.trim().split(/\r?\n/), row = (lines[1] || '').split(',');
+    out = fromUsdOz(parseFloat(row[6]), 'stooq');
+    if (out) return out;
+    errs.push('stooq: no price in CSV');
   }
+
   var gp = val(3), it = gp && gp.items && gp.items[0];
-  if (it && it.xauPrice > 0) {
-    var b = it.xauPrice / 31.1035;
-    if (sane999(b)) return { perGram: b, live: true, source: 'goldprice' };
-  }
+  if (it && it.xauPrice > 0 && sane999(it.xauPrice / 31.1035)) return { perGram: it.xauPrice / 31.1035, live: true, source: 'goldprice' };
+
+  var cb = val(5);
+  out = fromUsdOz(cb && cb.data && parseFloat(cb.data.amount), 'coinbase-paxg');
+  if (out) return out;
+
   console.error('[gold-price] no live source:', errs.join(' | ') || 'invalid data');
   return { perGram: FALLBACK_999, live: false, source: 'fallback', errors: errs };
 }
