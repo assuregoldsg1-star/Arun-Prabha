@@ -18,7 +18,7 @@ var fs = require('fs');
 var path = require('path');
 
 var ROOT = process.cwd();
-var FALLBACK_999 = 146.88;           // same fallback as buyback.html
+var FALLBACK_999 = 157.00;           // last resort only (Dec 2026); pages say 'indicative' when used
 var PURITY = { '999': 0.999, '916': 0.916, '850': 0.850, '750': 0.750, '585': 0.585, '375': 0.375 };
 var DEFAULT_MARGIN = { '999': 10, '916': 6, '850': 15, '750': 15, '585': 15, '375': 15 };
 var DEFAULT_PRELOVED = 12;
@@ -44,28 +44,48 @@ async function fetchJSON(url, ms) {
   var ctl = new AbortController();
   var t = setTimeout(function () { ctl.abort(); }, ms || 4000);
   try {
-    var r = await fetch(url, { signal: ctl.signal, headers: { 'User-Agent': 'assure-gold-price-page' } });
+    var r = await fetch(url, { signal: ctl.signal, headers: { 'Accept': 'application/json' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   } finally { clearTimeout(t); }
 }
 
+function sane999(v) { return v > 60 && v < 400; } // S$ per gram sanity range
+
+// All sources are fetched at the same time (so the page stays fast) and the
+// first good one wins, in this order:
+//   A) gold-api.com (USD/oz) x live USD->SGD (open.er-api.com, then frankfurter.app)
+//   B) goldprice.org (already in SGD/oz)
+// If every source fails we use FALLBACK_999 and report live:false; the
+// browser then tries gold-api.com itself (assets/ag-price.js).
 async function spot999() {
-  var live = false, perGram = FALLBACK_999;
-  try {
-    var g = await fetchJSON('https://api.gold-api.com/price/XAU');
-    if (g && g.price > 500) {
-      var fx = 1.338;
-      try {
-        var f = await fetchJSON('https://open.er-api.com/v6/latest/USD');
-        var s = f && f.rates && f.rates.SGD;
-        if (s > 1.2 && s < 1.6) fx = s;
-      } catch (e) {}
-      perGram = (g.price * fx) / 31.1035;
-      live = true;
-    }
-  } catch (e) {}
-  return { perGram: perGram, live: live };
+  var names = ['gold-api', 'er-api', 'frankfurter', 'goldprice'];
+  var res = await Promise.allSettled([
+    fetchJSON('https://api.gold-api.com/price/XAU'),
+    fetchJSON('https://open.er-api.com/v6/latest/USD'),
+    fetchJSON('https://api.frankfurter.app/latest?from=USD&to=SGD'),
+    fetchJSON('https://data-asg.goldprice.org/dbXRates/SGD')
+  ]);
+  var val = function (i) { return res[i].status === 'fulfilled' ? res[i].value : null; };
+  var errs = [];
+  res.forEach(function (r, i) { if (r.status === 'rejected') errs.push(names[i] + ': ' + (r.reason && r.reason.message)); });
+
+  var fx = null, e1 = val(1), e2 = val(2);
+  if (e1 && e1.rates && e1.rates.SGD > 1.1 && e1.rates.SGD < 1.7) fx = e1.rates.SGD;
+  else if (e2 && e2.rates && e2.rates.SGD > 1.1 && e2.rates.SGD < 1.7) fx = e2.rates.SGD;
+
+  var g = val(0);
+  if (g && g.price > 500 && fx) {
+    var a = (g.price * fx) / 31.1035;
+    if (sane999(a)) return { perGram: a, live: true, source: 'gold-api' };
+  }
+  var gp = val(3), it = gp && gp.items && gp.items[0];
+  if (it && it.xauPrice > 0) {
+    var b = it.xauPrice / 31.1035;
+    if (sane999(b)) return { perGram: b, live: true, source: 'goldprice' };
+  }
+  console.error('[gold-price] no live source:', errs.join(' | ') || 'invalid data');
+  return { perGram: FALLBACK_999, live: false, source: 'fallback' };
 }
 
 function compute(spot, margins, premium) {
@@ -102,7 +122,8 @@ module.exports = async function (req, res) {
   if (['en', 'zh', 'ms'].indexOf(lang) < 0) lang = 'en';
 
   var s = await spot999();
-  var p = compute(s.perGram, readMargins(), readPrelovedPremium());
+  var margins = readMargins(), premium = readPrelovedPremium();
+  var p = compute(s.perGram, margins, premium);
   var now = new Date();
   var d = sgtParts(now);
 
@@ -117,7 +138,8 @@ module.exports = async function (req, res) {
       live: s.live, updated: now.toISOString(),
       spot999: +p.spot999.toFixed(2), market916: +p.market916.toFixed(2),
       buyback: Object.keys(p.buyback).reduce(function (o, k) { o[k] = +p.buyback[k].toFixed(2); return o; }, {}),
-      preloved916: +p.preloved916.toFixed(2)
+      preloved916: +p.preloved916.toFixed(2),
+      margins: margins, premium: premium, source: s.source   // lets the browser recompute if live:false
     }));
     return;
   }

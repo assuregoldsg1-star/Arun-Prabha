@@ -422,11 +422,12 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 <h3>Why is preloved 916 gold cheaper than new jewellery?</h3><p>Preloved pieces are priced from the live gold rate with no making charges and no GST, so you pay close to the gold value instead of a retail mark-up.</p>
 <h3>Is today&#x27;s price fixed?</h3><p>Gold prices move during the day. WhatsApp us your purity and weight to lock a rate for your appointment. All deals are done face to face at 119A Canberra Crescent, by appointment.</p>
 <p style="font-size:13px;margin-top:30px">Assure Gold &#183; 119A Canberra Crescent, Singapore 751119 &#183; by appointment &#183; PSM Reg. No. PS20260000962 (Ministry of Law). Prices are indicative and move with the international gold price.</p>
+<script src="/assets/ag-price.js"></script>
 <script>
 (function(){
   function fmt(n,d){return Number(n).toLocaleString('en-SG',{minimumFractionDigits:d,maximumFractionDigits:d});}
   function set(k,v){document.querySelectorAll('[data-p="'+k+'"]').forEach(function(e){e.textContent=v;});}
-  async function go(){try{var r=await fetch('/api/gold-price?format=json',{cache:'no-store'});if(!r.ok)return;var j=await r.json();if(!j.live)return;
+  async function go(){try{var j=await agPrice();if(!j||!j.live)return;
     set('spot999',fmt(j.spot999,2));set('market916',fmt(j.market916,2));set('bb999',fmt(j.buyback['999'],2));set('bb916',fmt(j.buyback['916'],2));
     set('bb750',fmt(j.buyback['750'],2));set('bb585',fmt(j.buyback['585'],2));set('pre916',fmt(j.preloved916,2));
     set('bb916_10g',fmt(j.buyback['916']*10,0));set('bb916_20g',fmt(j.buyback['916']*20,0));set('bb916_50g',fmt(j.buyback['916']*50,0));set('pre916_20g',fmt(j.preloved916*20,0));

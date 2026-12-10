@@ -652,6 +652,7 @@ document.querySelectorAll('.fq-btn').forEach(function(btn){
 });
 
 </script>
+<script src="/assets/ag-price.js"></script>
 <script>
 /* ══════════════════════════════════════
    ASSURE GOLD — BUYBACK PRICE CALCULATOR
@@ -659,7 +660,7 @@ document.querySelectorAll('.fq-btn').forEach(function(btn){
    Source:  /api/gold-price (one shared rate for the whole site)
    ══════════════════════════════════════ */
 
-var BB_RATE_999 = 146.88;  /* S$/g fallback — shown immediately before API loads */
+var BB_RATE_999 = 157.00;  /* S$/g fallback — shown immediately before API loads */
 var BB_DEDUCT   = 5;      /* $5/g deduction from spot */
 var BB_LIVE      = false; /* true only when the last fetch actually succeeded */
 var BB_LAST_LIVE = null;  /* Date of the last successful live fetch */
@@ -733,9 +734,7 @@ var BB_API = null; /* { '999':..,'916':.., ... } nett S$/g from the API */
 async function bbFetchRate() {
   var ok = false;
   try {
-    var r = await fetch('/api/gold-price?format=json', { cache: 'no-store' });
-    if (!r.ok) throw new Error('price api failed');
-    var j = await r.json();
+    var j = await agPrice();
     if (!j || !j.buyback || !(j.spot999 > 0)) throw new Error('bad data');
     BB_RATE_999 = j.spot999;
     BB_API = j.buyback;

@@ -1048,6 +1048,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 </div>
 </section>
 
+<script src="/assets/ag-price.js"></script>
 <script>
 /* Pricing, collection toggle and live gold rate for the sections above. Static layout, no animation. */
 (function(){
@@ -1101,8 +1102,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   }
   async function fetchRate(){
     try{
-      var g=await fetch('/api/gold-price?format=json',{cache:'no-store'}); if(!g.ok) throw new Error('gold');
-      var gd=await g.json(); if(!gd||!(gd.market916>0)) throw new Error('bad price');
+      var gd=await agPrice(); if(!gd||!(gd.market916>0)) throw new Error('bad price');
       rate916=gd.market916; BB_API=gd.buyback||null;
       status(!!gd.live);
     }catch(e){ status(false); }

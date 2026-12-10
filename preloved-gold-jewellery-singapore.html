@@ -367,6 +367,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 <h2>Why buy preloved gold</h2>
 <ul><li><strong>No making charges:</strong> new jewellery bakes workmanship into the price. Preloved does not.</li><li><strong>No GST:</strong> you pay for the gold weight only.</li><li><strong>Tested purity:</strong> XRF reading shared before you commit. Registered dealer, Reg. No. PS20260000962.</li><li><strong>Trade-in friendly:</strong> exchange old gold for S$<span class="pjTrade2">10</span> more per gram.</li></ul>
 <p class="cmp-cta"><a class="btn-wa" href="https://wa.me/6593430242?text=Hi%20Assure%20Gold%2C%20I%20would%20like%20to%20see%20your%20preloved%20gold%20jewellery." target="_blank" style="text-decoration:none;color:#fff">Ask about a piece on WhatsApp</a></p></main>
+<script src="/assets/ag-price.js"></script>
 <script>
   /* AG-COLLECTION:START — managed by ag-admin.html, do not edit by hand */
   var CFG={preloved:20,brandnew:25,tradein:10,purity:0.916,wa:'6593430242',page:12};
@@ -391,7 +392,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
     Array.prototype.forEach.call(document.querySelectorAll('.pjTrade2'),function(e){e.textContent=CFG.tradein;});
   }
   render();
-  (async function(){try{var g=await fetch('/api/gold-price?format=json',{cache:'no-store'});var gd=await g.json();if(!gd||!(gd.market916>0))return;
+  (async function(){try{var gd=await agPrice();if(!gd||!(gd.market916>0))return;
     live=gd.market916; render();
     document.getElementById('pjUpd').textContent='updated '+new Date().toLocaleString('en-SG',{timeZone:'Asia/Singapore',hour:'2-digit',minute:'2-digit',hour12:false})+' SGT';}catch(e){}})();
 })();

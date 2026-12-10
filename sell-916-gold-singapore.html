@@ -435,6 +435,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 <a class="btn-wa" href="https://wa.me/6593430242?text=Hi%20Assure%20Gold%2C%20I%20would%20like%20a%20quote%20to%20sell%20my%20916%20gold." target="_blank" rel="noopener">Get my quote on WhatsApp</a>
 <a class="btn-line" href="/buyback.html">Full buyback calculator</a>
 </div>
+<script src="/assets/ag-price.js"></script>
 <script>
 (function(){
   var rate=null;
@@ -448,7 +449,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   }
   w.addEventListener('input',function(){if(!started&&typeof gtag==='function'){started=true;gtag('event','calculator_start',{page_path:location.pathname});}calc();});
   b.addEventListener('click',function(){if(typeof gtag==='function')gtag('event','calculator_whatsapp_click',{purity:'916',weight_g:parseFloat(w.value)||0,page_path:location.pathname});});
-  async function go(){try{var r=await fetch('/api/gold-price?format=json',{cache:'no-store'});if(!r.ok)return;var j=await r.json();
+  async function go(){try{var j=await agPrice();if(!j||!j.buyback)return;
     rate=j.buyback['916'];set('bb916',fmt(j.buyback['916'],2));set('bb999',fmt(j.buyback['999'],2));
     set('time',new Intl.DateTimeFormat('en-SG',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Singapore'}).format(new Date()));calc();
   }catch(e){}}

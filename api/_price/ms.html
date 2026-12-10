@@ -405,11 +405,12 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 <h3>Kenapa emas preloved 916 lebih murah daripada barang kemas baru?</h3><p>Barang preloved dihargakan mengikut harga emas semasa tanpa upah tukang dan tanpa GST.</p>
 <h3>Bolehkah harga hari ini dikunci?</h3><p>Harga emas berubah sepanjang hari. WhatsApp kami ketulenan dan berat emas anda untuk mengunci harga bagi temu janji anda. Semua urus niaga dibuat secara bersemuka di 119A Canberra Crescent, dengan temu janji.</p>
 <p style="font-size:13px;margin-top:30px">Assure Gold &#183; 119A Canberra Crescent, Singapore 751119 &#183; dengan temu janji &#183; No. Pendaftaran PSM PS20260000962 (Kementerian Undang-Undang). Harga adalah anggaran dan berubah mengikut harga emas antarabangsa.</p>
+<script src="/assets/ag-price.js"></script>
 <script>
 (function(){
   function fmt(n,d){return Number(n).toLocaleString('en-SG',{minimumFractionDigits:d,maximumFractionDigits:d});}
   function set(k,v){document.querySelectorAll('[data-p="'+k+'"]').forEach(function(e){e.textContent=v;});}
-  async function go(){try{var r=await fetch('/api/gold-price?format=json',{cache:'no-store'});if(!r.ok)return;var j=await r.json();if(!j.live)return;
+  async function go(){try{var j=await agPrice();if(!j||!j.live)return;
     set('spot999',fmt(j.spot999,2));set('market916',fmt(j.market916,2));set('bb999',fmt(j.buyback['999'],2));set('bb916',fmt(j.buyback['916'],2));
     set('bb750',fmt(j.buyback['750'],2));set('bb585',fmt(j.buyback['585'],2));set('pre916',fmt(j.preloved916,2));
     set('bb916_10g',fmt(j.buyback['916']*10,0));set('bb916_20g',fmt(j.buyback['916']*20,0));set('bb916_50g',fmt(j.buyback['916']*50,0));set('pre916_20g',fmt(j.preloved916*20,0));
