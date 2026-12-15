@@ -11,9 +11,9 @@
 (function () {
   var MENU = [
     ['/', 'Home'],
-    ['/sell-916-gold-singapore.html', 'Sell Gold'],
+    ['/#sell', 'Sell Gold'],
     ['/gold-price-today-singapore', 'Today’s Price'],
-    ['/buyback.html', 'Buyback Calculator'],
+    ['/#sell-calc', 'Payout Calculator'],
     ['/preloved-gold-jewellery-singapore.html', 'Buy Preloved'],
     ['/#custom', 'Custom Chains'],
     ['/#tradein', 'Trade-In'],

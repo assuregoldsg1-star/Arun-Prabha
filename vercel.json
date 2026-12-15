@@ -12,6 +12,26 @@
       "permanent": true
     },
     {
+      "source": "/buyback.html",
+      "destination": "/#sell",
+      "permanent": true
+    },
+    {
+      "source": "/buyback",
+      "destination": "/#sell",
+      "permanent": true
+    },
+    {
+      "source": "/sell-916-gold-singapore.html",
+      "destination": "/#sell",
+      "permanent": true
+    },
+    {
+      "source": "/sell-916-gold-singapore",
+      "destination": "/#sell",
+      "permanent": true
+    },
+    {
       "source": "/collection.html",
       "destination": "/",
       "permanent": true

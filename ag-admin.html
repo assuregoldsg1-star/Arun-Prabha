@@ -626,7 +626,7 @@ img{display:block;max-width:100%}
       <div class="field"><label>Description</label><textarea id="ms-sub" rows="2"></textarea></div>
       <div class="fr2">
         <div class="field"><label>Button Text</label><input type="text" id="ms-btn"/></div>
-        <div class="field"><label>Button Links To</label><select id="ms-href"><option value="buyback.html">Buyback Page</option></select></div>
+        <div class="field"><label>Button Links To</label><select id="ms-href"><option value="/#sell">Sell Gold section (homepage)</option><option value="/#tradein">Trade-in section (homepage)</option></select></div>
       </div>
       <div class="field" id="ms-bg-wrap">
         <label>Background Photo</label>
@@ -699,7 +699,7 @@ function normalizeData(){
   var order=DEFAULT_HEADINGS.map(function(h){return h.id;});
   var byId={}; (DATA.headings||[]).forEach(function(h){ if(h&&order.indexOf(h.id)>=0) byId[h.id]=h; });
   DATA.headings=DEFAULT_HEADINGS.map(function(d){ return byId[d.id]||d; });
-  (DATA.slides||[]).forEach(function(sl){ if(sl && /collection|#products/i.test(sl.href||'')) sl.href='buyback.html'; });
+  (DATA.slides||[]).forEach(function(sl){ if(sl && /collection|#products|buyback\.html|sell-916/i.test(sl.href||'')) sl.href='/#sell'; });
   delete DATA.products;
   if(DATA.buyback) delete DATA.buyback.sellMarkup;
   DATA.pricing=Object.assign({},DEFAULT_PRICING,DATA.pricing||{});
@@ -1032,7 +1032,7 @@ function renderSlides(){
 }
 function addSlide(){
   if(DATA.slides.length>=5){ toast('Maximum 5 slides allowed','error'); return; }
-  DATA.slides.push({eyebrow:'New Slide',line1:'Your headline here',line2:'',line3:'',sub:'Add a short description for this slide.',btn:'Learn More →',href:'buyback.html'});
+  DATA.slides.push({eyebrow:'New Slide',line1:'Your headline here',line2:'',line3:'',sub:'Add a short description for this slide.',btn:'Learn More →',href:'/#sell'});
   persist(); markEdit(); renderSlides();
   openSlide(DATA.slides.length-1);
   toast('Slide added - edit the details, then Save','success');
@@ -1053,7 +1053,7 @@ function openSlide(i){
   document.getElementById('ms-l3').value=s.line3||'';
   document.getElementById('ms-sub').value=s.sub||'';
   document.getElementById('ms-btn').value=s.btn||'';
-  document.getElementById('ms-href').value=s.href||'buyback.html';
+  document.getElementById('ms-href').value=s.href||'/#sell';
 
   var bgWrap=document.getElementById('ms-bg-wrap'), noteWrap=document.getElementById('ms-bg-note-wrap'), mediaWrap=document.getElementById('ms-media-wrap');
   bgWrap.style.display='none'; noteWrap.style.display='none'; mediaWrap.style.display='none';
@@ -1277,7 +1277,7 @@ function patchCarousel(html){
       +'      <div class="sld-h1" role="heading" aria-level="1">'+h1+'</div>'+NL
       +'      <p class="sld-sub">'+escHtml(s.sub)+'</p>'+NL
       +'      <div class="sld-ctas">'+NL
-      +'        <a href="'+escHtml(s.href||'buyback.html')+'" class="btn-gold">'+escHtml(s.btn||'Learn More →')+'</a>'+NL
+      +'        <a href="'+escHtml(s.href||'/#sell')+'" class="btn-gold">'+escHtml(s.btn||'Learn More →')+'</a>'+NL
       +'        '+ghost+NL
       +'      </div>'+NL
       +'    </div>'+NL
