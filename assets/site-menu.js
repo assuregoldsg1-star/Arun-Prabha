@@ -12,8 +12,7 @@
   var MENU = [
     ['/', 'Home'],
     ['/#sell', 'Sell Gold'],
-    ['/gold-price-today-singapore', 'Today’s Price'],
-    ['/#sell-calc', 'Payout Calculator'],
+    ['/gold-price-today-singapore', 'Gold Price Today'],
     ['/preloved-gold-jewellery-singapore.html', 'Buy Preloved'],
     ['/#custom', 'Custom Chains'],
     ['/#tradein', 'Trade-In'],

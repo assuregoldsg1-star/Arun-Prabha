@@ -32,6 +32,16 @@
       "permanent": true
     },
     {
+      "source": "/compare-gold-buyback-quotes.html",
+      "destination": "/#sell-faq",
+      "permanent": true
+    },
+    {
+      "source": "/compare-gold-buyback-quotes",
+      "destination": "/#sell-faq",
+      "permanent": true
+    },
+    {
       "source": "/collection.html",
       "destination": "/",
       "permanent": true
@@ -108,5 +118,16 @@
       "includeFiles": "{api/_price/**,index.html,buyback.html}",
       "maxDuration": 10
     }
-  }
+  },
+  "headers": [
+    {
+      "source": "/assets/(images|videos)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    }
+  ]
 }
