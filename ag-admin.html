@@ -626,7 +626,7 @@ img{display:block;max-width:100%}
       <div class="field"><label>Description</label><textarea id="ms-sub" rows="2"></textarea></div>
       <div class="fr2">
         <div class="field"><label>Button Text</label><input type="text" id="ms-btn"/></div>
-        <div class="field"><label>Button Links To</label><select id="ms-href"><option value="/#sell">Sell Gold section (homepage)</option><option value="/#tradein">Trade-in section (homepage)</option></select></div>
+        <div class="field"><label>Button Links To</label><select id="ms-href"><option value="/#sell">Sell Gold section (homepage)</option><option value="/#tradein">Trade-in section (homepage)</option><option value="/preloved-gold-jewellery-singapore.html">Preloved rope chains page</option></select></div>
       </div>
       <div class="field" id="ms-bg-wrap">
         <label>Background Photo</label>
@@ -658,13 +658,13 @@ img{display:block;max-width:100%}
 <script>
 
 /* ============ DATA ============ */
-var DEFAULT_SLIDES = [{"eyebrow": "By appointment in Canberra", "line1": "Sell Your Gold", "line2": "With Confidence", "line3": "In Singapore", "sub": "Bring your old gold for in-person weighing and XRF testing. Understand your buyback quote before deciding. Visits to 119A Canberra Crescent are by appointment.", "btn": "Sell Gold →", "href": "buyback.html"}, {"eyebrow": "Buyback Campaign", "line1": "Buyback is", "line2": "Now Live", "line3": "", "sub": "Sell your preloved gold the easy way. XRF tested. Request your quote on WhatsApp. Same-day payment.", "btn": "Learn About Buyback →", "href": "buyback.html"}];
+var DEFAULT_SLIDES = [{"eyebrow": "By appointment in Canberra", "line1": "Sell Your Gold", "line2": "At Today’s Live Rate", "line3": "In Singapore", "sub": "916, 999 and broken gold. Weighed and XRF-tested in front of you, then paid on the spot.", "btn": "See Today’s Rates →", "href": "/#sell"}, {"eyebrow": "916 gold, priced by weight", "line1": "Preloved Gold", "line2": "Rope Chains", "line3": "", "sub": "No making charges and no GST. Every piece is XRF-tested.", "btn": "Browse Rope Chains →", "href": "/preloved-gold-jewellery-singapore.html"}];
 /* Fixed per-position chrome (background class, badge, secondary CTA) for the 5 carousel slots.
    Slide text content (DATA.slides) is user-editable; this visual "shell" stays tied to position. */
 var SLOT_CHROME = [
   {cls:'hs1', badge:'GOLD BUYBACK &#183; SINGAPORE', ghostText:'&#128172; WhatsApp Us', ghostWa:'Hello Assure Gold, I would like to arrange a gold buyback appointment.',
     imgPath:'assets/images/rope-chain-red.jpg', imgEditable:true, hasVideo:true},
-  {cls:'hs2', badge:'NEW IN', ghostText:'&#128172; Request a Quote', ghostWa:'Hello Assure Gold, I would like a gold buyback quote.',
+  {cls:'hs2', badge:'BUY PRELOVED', ghostText:'&#128172; Ask About Chains', ghostWa:'Hello Assure Gold, I would like to ask about preloved rope chains.',
     imgPath:'assets/images/new-arrivals.jpg', imgEditable:true},
   {cls:'hs3', badge:'LIVE RATE', ghostText:'&#128172; Sell Your Gold', ghostWa:'Hello Assure Gold, I want to sell my gold.',
     imgPath:'assets/images/products/chain-14.jpeg', imgEditable:false, imgNote:'This slide uses a product photo. To change it, edit it under Photos & Images - Carousel Photos.'},
@@ -673,7 +673,7 @@ var SLOT_CHROME = [
   {cls:'hs5', badge:'PSM REG.', ghostText:'View Our Licence', ghostHref:'#trust',
     imgPath:'assets/images/license.jpeg', imgEditable:false, imgNote:'This slide uses the licence certificate photo. To change it, edit it under Photos & Images.'}
 ];
-var DEFAULT_STATS = [{"num": "0%", "label": "Making Charge"}, {"num": "XRF", "label": "Live Purity Testing"}, {"num": "PSM", "label": "Ministry of Law Licensed"}, {"num": "Chat", "label": "WhatsApp Enquiries"}];
+var DEFAULT_STATS = [{"num": "Live", "label": "Per-Gram Buyback Rate"}, {"num": "XRF", "label": "Tested In Front Of You"}, {"num": "PSM", "label": "Ministry of Law Licensed"}, {"num": "5 min", "label": "Typical Selling Visit"}];
 var DEFAULT_PRICING = {"preloved": 20, "brandnew": 25, "tradein": 10};
 var DEFAULT_COLLECTION = {"preloved": [{"id": 1, "name": "Rope Chain 20 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 20.0, "img": "assets/images/products/rope-20g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 20 grams."}, {"id": 2, "name": "Rope Chain 40 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 40.0, "img": "assets/images/products/rope-40g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 40 grams."}, {"id": 3, "name": "Rope Chain 50 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 50.0, "img": "assets/images/products/rope-50g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 50 grams."}, {"id": 4, "name": "Rope Chain 100 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 100.0, "img": "assets/images/products/rope-100g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 100 grams."}, {"id": 5, "name": "Rope Chain 150 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 150.0, "img": "assets/images/products/rope-150g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 150 grams."}, {"id": 6, "name": "Rope Chain 200 grams", "spec": "60 cm · 916 · 22K · XRF-tested", "w": 200.0, "img": "assets/images/products/rope-200g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 200 grams."}, {"id": 7, "name": "Rope Chain 250 grams", "spec": "60 cm · 916 · 22K · Made to order (photo shows our 200g chain)", "w": 250.0, "img": "assets/images/products/rope-200g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 250 grams."}, {"id": 8, "name": "Rope Chain 300 grams", "spec": "60 cm · 916 · 22K · Made to order (photo shows our 200g chain)", "w": 300.0, "img": "assets/images/products/rope-200g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 300 grams."}, {"id": 9, "name": "Rope Chain 400 grams", "spec": "60 cm · 916 · 22K · Made to order (photo shows our 200g chain)", "w": 400.0, "img": "assets/images/products/rope-200g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 400 grams."}, {"id": 10, "name": "Rope Chain 500 grams", "spec": "60 cm · 916 · 22K · Made to order (photo shows our 200g chain)", "w": 500.0, "img": "assets/images/products/rope-200g.jpg", "wa": "Hi Assure Gold, I am interested in the 916 Rope Chain, 60 cm, 500 grams."}], "brandnew": []};
 var DEFAULT_HEADINGS = [

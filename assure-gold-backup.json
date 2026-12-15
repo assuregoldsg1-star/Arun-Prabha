@@ -74,40 +74,40 @@
  },
  "slides": [
   {
-   "eyebrow": "CUSTOM MAKE YOUR ROPE CHAINS",
-   "line1": "Brand New",
-   "line2": "Rope Chains",
+   "eyebrow": "By appointment in Canberra",
+   "line1": "Sell Your Gold",
+   "line2": "At Today’s Live Rate",
    "line3": "In Singapore",
-   "sub": "Brand new rope chains without GST or Making Charge",
-   "btn": "Trade in",
-   "href": "/#tradein"
+   "sub": "916, 999 and broken gold. Weighed and XRF-tested in front of you, then paid on the spot.",
+   "btn": "See Today’s Rates →",
+   "href": "/#sell"
   },
   {
-   "eyebrow": "Buyback Campaign",
-   "line1": "Buyback is",
-   "line2": "Now Live",
+   "eyebrow": "916 gold, priced by weight",
+   "line1": "Preloved Gold",
+   "line2": "Rope Chains",
    "line3": "",
-   "sub": "Sell your preloved gold the easy way. XRF tested. Request your quote on WhatsApp. Same-day payment.",
-   "btn": "Learn About Buyback →",
-   "href": "/#sell"
+   "sub": "No making charges and no GST. Every piece is XRF-tested.",
+   "btn": "Browse Rope Chains →",
+   "href": "/preloved-gold-jewellery-singapore.html"
   }
  ],
  "stats": [
   {
-   "num": "0%",
-   "label": "Making Charge"
+   "num": "Live",
+   "label": "Per-Gram Buyback Rate"
   },
   {
    "num": "XRF",
-   "label": "Live Purity Testing"
+   "label": "Tested In Front Of You"
   },
   {
    "num": "PSM",
    "label": "Ministry of Law Licensed"
   },
   {
-   "num": "Chat",
-   "label": "WhatsApp Enquiries"
+   "num": "5 min",
+   "label": "Typical Selling Visit"
   }
  ],
  "headings": [
@@ -122,7 +122,7 @@
   {
    "id": "faq",
    "label": "FAQ Section",
-   "l1": "Common questions.",
+   "l1": "Questions about buying.",
    "l2": "Straight answers.",
    "em": "ga",
    "pre": ""
@@ -130,8 +130,8 @@
   {
    "id": "cta",
    "label": "Contact Section",
-   "l1": "Find your preloved piece.",
-   "l2": "Priced in pure gold.",
+   "l1": "Ready to sell your gold?",
+   "l2": "Get a quote on WhatsApp.",
    "em": "",
    "pre": ""
   }
