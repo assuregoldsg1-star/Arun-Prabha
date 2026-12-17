@@ -12,7 +12,7 @@ const STOP=new Set(['so','do','bin','binti','bte','binte','ap','al','a','s','d',
 const e_=s=>(s==null?'':String(s)).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const strip=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function daysAgo(ts){ return Math.floor((Date.now()-new Date(ts).getTime())/86400000); }
-function maskId(s){ s=(s||'').trim(); return s.length>=5 ? s[0]+'****'+s.slice(-4) : s; }
+function maskId(s){ s=(s||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase(); return s.length>4? s[0]+'*'.repeat(Math.max(s.length-4,0))+s.slice(-3):s; }
 function wordsOf(raw){ const out=[]; for(const m of raw.matchAll(/[\p{L}\p{N}]+/gu)) out.push({w:strip(m[0]).toLowerCase(),i:m.index,e:m.index+m[0].length}); return out; }
 function ed1(a,b){ if(a===b) return true; if(Math.abs(a.length-b.length)>1||a.length<5||b.length<5) return false;
   let i=0,j=0,d=0; while(i<a.length&&j<b.length){ if(a[i]===b[j]){i++;j++;continue;} if(++d>1) return false;
