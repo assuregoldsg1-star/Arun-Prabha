@@ -672,6 +672,8 @@ async function openCustomer(id){
     <div class="docs" id="docs"><div class="doc ph">Loading…</div></div>
     <div class="sechead"><h4>Transactions</h4><button class="miniadd" id="addTx"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button></div>
     <div id="txList"></div>
+    <div class="sechead"><h4>Screening</h4></div>
+    <div id="custScreen" aria-live="polite"></div>
     <button class="btn" id="delCust" style="background:#fff;color:#dc2626;border:1px solid #f0c0c0;margin-top:22px">Delete this customer</button>
     <div class="lmsg" id="delMsg" style="text-align:center">Could not delete. Please try again.</div>
   </div>`;
@@ -679,6 +681,7 @@ async function openCustomer(id){
   scrim.addEventListener('click',e=>{ if(e.target===scrim) scrim.remove(); });
   $('dClose').addEventListener('click',()=>scrim.remove());
   $('addTx').addEventListener('click',()=>{ scrim.remove(); openTxModal(c); });
+  if(window.autoScreen) autoScreen(c, scrim.querySelector('#custScreen'));
 
   // transactions list
   const tl=$('txList');
@@ -1365,6 +1368,61 @@ async function viewHist(body){
     const csv=['Date,Name,ID (masked),Result,Screened by,Lists checked'].concat(rows.map(x=>[x.created_at,x.query_name,x.query_id_masked,x.result,x.screened_by,(x.lists||[]).map(l=>l.name).join('; ')].map(q).join(','))).join('\n');
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='screening-log-'+new Date().toISOString().slice(0,10)+'.csv'; a.click(); });
 }
+/* ---------- automatic check, shown inside the customer's profile ----------
+   Runs every time a profile is opened, against the lists as they are now.
+   Green "Verified" only appears when BOTH name and ID were checked against EVERY list. */
+async function freshLists(){ // re-download the (large) list text only when a list was added, replaced or removed
+  const sig=a=>a.map(x=>x.id+'|'+x.name+'|'+x.uploaded_at).sort().join('~');
+  if(SCR.lists){ const r=await sb.from('screening_lists').select('id,name,uploaded_at'); if(r.error) throw r.error;
+    if(sig(r.data||[])===sig(SCR.lists)) return SCR.lists; }
+  return loadLists();
+}
+async function logAuto(name,idMasked,level,all,L){ // one log entry per customer per day, unless the result or the lists changed
+  const sig=a=>(a||[]).map(x=>x.name+'|'+new Date(x.uploaded_at).getTime()).sort().join('~');
+  let q=sb.from('screening_log').select('*'); q=name?q.eq('query_name',name):q.is('query_name',null); q=idMasked?q.eq('query_id_masked',idMasked):q.is('query_id_masked',null);
+  const prev=await q.order('created_at',{ascending:false}).limit(1); const p=prev.data&&prev.data[0];
+  if(p&&p.result===level&&sig(p.lists)===sig(L)&&new Date(p.created_at).toDateString()===new Date().toDateString()) return;
+  const sess=(await sb.auth.getSession()).data.session;
+  const r=await sb.from('screening_log').insert({query_name:name,query_id_masked:idMasked,result:level,
+    hits:all.slice(0,12).map(h=>({list:h.list,page:h.page,by:h.by,level:h.level})),lists:L.map(x=>({name:x.name,uploaded_at:x.uploaded_at})),screened_by:sess&&sess.user?sess.user.email:null});
+  if(r.error) throw r.error;
+}
+async function autoScreen(c,el){
+  if(!el) return; css();
+  const show=(cls,title,text,extra)=>{ el.innerHTML=`<div class="scr-res ${cls}" data-level="${cls}" style="margin-top:0"><h4>${title}</h4><div style="font-size:13px;line-height:1.5">${text}</div>${extra||''}</div>`; };
+  el.innerHTML='<div class="note" style="margin:0">Checking name and ID against your screening lists…</div>';
+  await new Promise(r=>setTimeout(r,30)); // let the profile appear first
+  try{
+    const L=await freshLists();
+    if(!L.length){ show('possible','Not verified','No screening lists are uploaded. Open <b>Screen customer</b> → <b>Lists</b> and upload the PDFs.'); return; }
+    const name=(c.full_name||'').trim(), id=(c.id_number||'').replace(/[^A-Za-z0-9]/g,'');
+    const nameOk=qTokens(name).length>=2, idOk=id.length>=5;
+    const readable=L.filter(x=>!listStatus(x).unreadable), bad=L.filter(x=>listStatus(x).unreadable);
+    const all=(nameOk||idOk)?runScreen(L,nameOk?name:'',idOk?id:'').flatMap(r=>r.hits.map(h=>({...h,list:r.list.name}))):[];
+    const level=all.some(h=>h.level==='match')?'match':all.length?'possible':'clear';
+    const gaps=[]; if(!nameOk) gaps.push('the name is too short to check'); if(!idOk) gaps.push('the ID number is missing or too short');
+    if(bad.length) gaps.push(bad.length+' list'+(bad.length>1?'s':'')+' could not be read: '+bad.map(x=>e_(x.name)).join(', '));
+    const newest=Math.min(...L.map(x=>daysAgo(x.uploaded_at)));
+    const old=newest>31?'<div class="scr-warn">Your newest list is <b>'+newest+' days old</b>. Check for a newer version before you deal.</div>':'';
+    const blanks=readable.reduce((n,x)=>n+(x.blank_pages||0),0);
+    const blankNote=blanks?'<div class="note">'+blanks+' page'+(blanks>1?'s':'')+' in your lists had no readable text (blank or scanned).</div>':'';
+    const hits=all.slice(0,6).map(h=>`<div class="scr-hit"><b>${e_(h.list)} · page ${h.page} · ${h.by} · ${h.level==='match'?'match':'similar'}</b><br/>${h.snippet}</div>`).join('')+(all.length>6?`<div class="note">+${all.length-6} more not shown.</div>`:'');
+    const gapHtml=gaps.length?'<div class="scr-warn">Check incomplete: '+gaps.join('; ')+'.</div>':'';
+    const foot=blankNote+'<div class="note scr-log"></div>';
+    if(level==='match') show('match','⛔ Match found: do not deal','This name or ID is on a list. Compare the entry below. If it is the same person, do not proceed.',hits+gapHtml+old+foot);
+    else if(level==='possible') show('possible','⚠ Not verified: similar name found','Compare the date of birth and ID in the entry below. If you cannot rule them out, do not proceed.',hits+gapHtml+old+foot);
+    else if(gaps.length) show('possible','⚠ Not fully verified','No match so far, but the check is incomplete: '+gaps.join('; ')+'.',old+foot);
+    else show('clear','✓ Verified: safe to transact','Name and ID checked against all '+L.length+' list'+(L.length>1?'s':'')+'. No match found. Newest list uploaded '+fmtD(L[0].uploaded_at)+'.',old+foot);
+    if(!nameOk&&!idOk) return;
+    const f=el.querySelector('.scr-log');
+    try{ await logAuto(nameOk?name:null,idOk?maskId(id):null,level,all,readable); f.textContent='Checked '+new Date().toLocaleString('en-SG',{day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})+' · saved to screening history'; }
+    catch(_){ f.textContent='Checked, but could not be saved to the screening history. Reopen this profile to try again.'; }
+  }catch(err){
+    show('possible','Not verified','The check could not run ('+e_(err.message||err)+').','<button class="tbtn" type="button" style="margin-top:10px">Try again</button>');
+    el.querySelector('button').addEventListener('click',()=>autoScreen(c,el));
+  }
+}
+window.autoScreen=autoScreen;
 window.openScreening=openScreening; window.__scr={runScreen,qTokens,searchName,searchId};
 const btn=document.getElementById('screenBtn'); if(btn) btn.addEventListener('click',openScreening);
 })();
