@@ -1029,6 +1029,16 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
 </div>
 </section>
 
+<!-- TODAY'S 916 RATE STRIP: links to the gold price today page -->
+<style>
+.rate-strip{background:#fbf6ea;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rate-strip a{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;max-width:1100px;margin:0 auto;padding:16px var(--pad);color:var(--ink);text-decoration:none;font-size:16px;line-height:1.4;text-align:center}
+.rate-strip b{font-weight:700;font-variant-numeric:tabular-nums}
+.rate-strip .rs-go{color:var(--g2);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.rate-strip a:hover .rs-go{color:var(--ink)}
+</style>
+<div class="rate-strip"><a href="/gold-price-today-singapore"><span>Today we pay <b><span data-bb="916">S$ &mdash;</span>/g</b> for 916 gold</span><span class="rs-go">916 gold price today &rarr;</span></a></div>
+
 <!-- SELL GOLD: the one main "sell gold" page. buyback.html and sell-916 redirect here. -->
 <style>
 .sg-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:56px;align-items:start}
@@ -1263,7 +1273,8 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   var BRANDNEW=[];
   /* AG-COLLECTION:END */
   var BB_MARGIN = { '999':11, '916':4, '850':15, '750':15, '585':15, '375':15 };
-  var rate916=null, BB_API=null, mode='preloved', shown=CFG.page;
+  var SEED=window.AG_SEED||null; /* today's rate written into the page by the server, so prices show before the live fetch */
+  var rate916=(SEED&&SEED.market916>0)?SEED.market916:null, BB_API=(SEED&&SEED.buyback)||null, mode='preloved', shown=CFG.page;
   function $(id){return document.getElementById(id);}
   function money(n,d){return n.toLocaleString('en-SG',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
   function wa(msg){return 'https://wa.me/'+CFG.wa+'?text='+encodeURIComponent(msg);}
@@ -1348,6 +1359,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motio
   $('prTradeWa').href=wa('Hi Assure Gold, I would like to trade in my old gold for new gold.');
   $('calcKarat').addEventListener('change',touched); $('calcWeight').addEventListener('input',touched);
   $('calcWaBtn').addEventListener('click',function(){ ev('calculator_whatsapp_click',trackData()||{}); });
+  if(SEED) LIVE=!!SEED.live;
   renderPrices(); renderGrid(); fetchRate(); setInterval(fetchRate,60000);
 })();
 </script>

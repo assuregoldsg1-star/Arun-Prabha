@@ -115,7 +115,7 @@
   ],
   "functions": {
     "api/gold-price.js": {
-      "includeFiles": "{api/_price/**,index.html,buyback.html}",
+      "includeFiles": "{api/_price/**,index.html,buyback.html,data/**}",
       "maxDuration": 10
     }
   },
@@ -128,6 +128,12 @@
           "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/price-snapshot",
+      "schedule": "0 2 * * *"
     }
   ]
 }

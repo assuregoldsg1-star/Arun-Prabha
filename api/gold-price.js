@@ -40,6 +40,80 @@ function readPrelovedPremium() {
   return m ? parseFloat(m[1]) : DEFAULT_PRELOVED;
 }
 
+// Daily price history, written once a day by /api/price-snapshot (Vercel cron).
+function readHistory() {
+  try { var a = JSON.parse(readFile('data/price-history.json')); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
+var TAEL_G = 37.5; // 1 tael as used by Singapore gold shops
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function shortDate(iso) {
+  var d = new Date(iso + 'T12:00:00+08:00');
+  return new Intl.DateTimeFormat('en-SG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' }).format(d);
+}
+
+// Rows for "916 gold price this week": today (live) first, then the saved daily rates.
+function historyHtml(hist, todayIso, today916, today999) {
+  var past = hist.filter(function (h) { return h.date < todayIso; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 6);
+  var rows = [{ date: todayIso, bb916: today916, bb999: today999, today: true }].concat(past);
+  var html = rows.map(function (r, i) {
+    var prev = rows[i + 1];
+    var ch = '';
+    if (prev && prev.bb916 > 0) {
+      var d = r.bb916 - prev.bb916;
+      ch = (d > 0.004 ? '+' : (d < -0.004 ? '&minus;' : '')) + money(Math.abs(d));
+    }
+    var label = r.today ? 'Today' : (i === 1 && past[0] && isYesterday(todayIso, r.date) ? 'Yesterday' : esc(shortDate(r.date)));
+    return '<tr' + (r.today ? ' class="hl"' : '') + '><td>' + label + '</td><td class="n">S$' + (r.today ? '<span data-p="bb916">' + money(r.bb916) + '</span>' : money(r.bb916)) + '</td><td class="n">' + (ch || '&ndash;') + '</td></tr>';
+  }).join('');
+  var note = past.length ? 'Saved each morning at about 10am SGT. Today&#8217;s row is live.' : 'We started saving a daily rate on 18 Dec 2026. Earlier days will appear here as they are recorded.';
+  return { rows: html, note: note, yday: past[0] && isYesterday(todayIso, past[0].date) ? past[0] : null };
+}
+
+function isYesterday(todayIso, iso) {
+  var t = new Date(todayIso + 'T12:00:00Z'), d = new Date(iso + 'T12:00:00Z');
+  return Math.round((t - d) / 86400000) === 1;
+}
+
+// Homepage with today's rates written into the HTML (crawlers see numbers, not "S$ —").
+// middleware.js rewrites "/" here. On any problem it serves the plain index.html.
+function renderHome(p, live, d) {
+  var html = readFile('index.html');
+  if (!html) return '';
+  try {
+    var out = html;
+    out = out.replace(/<span data-bb="(\d+)">S\$ &mdash;<\/span>/g, function (m, k) {
+      return p.buyback[k] !== undefined ? '<span data-bb="' + k + '">S$ ' + money(p.buyback[k]) + '</span>' : m;
+    });
+    var pre = p.market916 + CFG_HOME.preloved, bn = p.market916 + CFG_HOME.brandnew;
+    function setId(id, val) {
+      out = out.replace(new RegExp('(id="' + id + '"[^>]*>)S\\$ &mdash;(<)'), '$1' + val + '$2');
+    }
+    setId('prPreloved', 'S$ ' + money(pre)); setId('prBrandNew', 'S$ ' + money(bn));
+    setId('prCustom', 'S$ ' + money(bn)); setId('prCustomH', 'S$ ' + money(bn));
+    setId('sgTen', 'S$ ' + money(p.buyback['916'] * 10));
+    var st = live ? 'Live gold rate &#183; updated ' + d.time + ' SGT, ' + d.en : 'Indicative rate &#183; please confirm on WhatsApp';
+    out = out.replace(/(id="(?:sg|pr)Status">)Loading live gold rate&hellip;/g, '$1' + st);
+    var seed = '<script>window.AG_SEED=' + JSON.stringify({
+      live: live, market916: +p.market916.toFixed(4),
+      buyback: Object.keys(p.buyback).reduce(function (o, k) { o[k] = +p.buyback[k].toFixed(2); return o; }, {})
+    }) + ';</script>';
+    out = out.replace('</head>', seed + '\n</head>');
+    return out;
+  } catch (e) {
+    console.error('[gold-price] home render failed:', e && e.message);
+    return html;
+  }
+}
+var CFG_HOME = { preloved: 20, brandnew: 25 };
+function readHomeCfg() {
+  var h = readFile('index.html');
+  var a = h.match(/var CFG=\{[^}]*preloved:\s*([\d.]+)/), b = h.match(/var CFG=\{[^}]*brandnew:\s*([\d.]+)/);
+  CFG_HOME = { preloved: a ? parseFloat(a[1]) : 20, brandnew: b ? parseFloat(b[1]) : 25 };
+}
+
 // Plain Node https request: works on every Node version, even ones
 // without a global fetch(). Used first; fetch() is the backup.
 var https = require('https');
@@ -177,6 +251,15 @@ module.exports = async function (req, res) {
   // stay on the same rate). Fallback: cache 30s so it recovers fast.
   res.setHeader('Cache-Control', s.live ? 'public, s-maxage=60, stale-while-revalidate=30' : 'public, s-maxage=30');
 
+  if (req.query && req.query.page === 'home') {
+    readHomeCfg();
+    var homeHtml = renderHome(p, s.live, d);
+    if (!homeHtml) { res.status(500).send('Home page missing'); return; }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.status(200).send(homeHtml);
+    return;
+  }
+
   if (req.query && req.query.format === 'json') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -194,6 +277,7 @@ module.exports = async function (req, res) {
   var tpl = readFile('api/_price/' + lang + '.html');
   if (!tpl) { res.status(500).send('Template missing'); return; }
 
+  var H = historyHtml(readHistory(), d.iso, p.buyback['916'], p.buyback['999']);
   var tokens = {
     DATE_ISO: d.iso, DATE_EN: d.en, DATE_ZH: d.zh, DATE_MS: d.ms, TIME: d.time,
     SPOT999: money(p.spot999), MARKET916: money(p.market916),
@@ -203,6 +287,9 @@ module.exports = async function (req, res) {
     BB916_10G: money(p.buyback['916'] * 10, 0), BB916_20G: money(p.buyback['916'] * 20, 0),
     BB916_50G: money(p.buyback['916'] * 50, 0), PRE916_20G: money(p.preloved916 * 20, 0),
     BB916_RAW: p.buyback['916'].toFixed(2),
+    BB916_5G: money(p.buyback['916'] * 5, 0), BB916_TAEL: money(p.buyback['916'] * TAEL_G, 0),
+    HIST_ROWS: H.rows, HIST_NOTE: H.note,
+    YDAY_LINE: H.yday ? ('Yesterday (' + esc(shortDate(H.yday.date)) + ') we paid S$' + money(H.yday.bb916) + '/g for 916, so today is ' + (p.buyback['916'] - H.yday.bb916 >= 0 ? 'up' : 'down') + ' S$' + money(Math.abs(p.buyback['916'] - H.yday.bb916)) + '/g.') : '',
     STATUS_EN: s.live ? 'Live rate' : 'Indicative rate (live feed unavailable)',
     STATUS_ZH: s.live ? '实时价格' : '参考价格（实时数据暂不可用）',
     STATUS_MS: s.live ? 'Harga langsung' : 'Harga anggaran (suapan langsung tidak tersedia)'
