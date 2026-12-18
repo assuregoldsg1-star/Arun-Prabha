@@ -516,15 +516,17 @@ function inRange(dateStr){
 
 /* ---------- DATA ---------- */
 async function loadAll(){
+  // ID photos are large, so the list loads without them; a profile fetches its own photos when opened
   const [c,t,k]=await Promise.all([
-    sb.from('customers').select('*').order('created_at',{ascending:false}),
+    sb.from('customers').select('id,full_name,id_number,id_type,contact,created_at,doc_front_path,doc_back_path').order('created_at',{ascending:false}),
     sb.from('transactions').select('*').order('txn_date',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('access_codes').select('*').order('created_at',{ascending:false})
+    sb.from('access_codes').select('*').order('created_at',{ascending:false}),
+    (async()=>{ for(let i=0;i<50&&typeof window.loadInvoices!=='function';i++) await new Promise(r=>setTimeout(r,100)); // invoice code may still be loading
+      await window.loadInvoices(); })().catch(e=>{ state.invoicesError=String(e); })
   ]);
   const err=c.error||t.error||k.error;
   if(err) throw new Error(err.message||'Could not load data');
   state.customers=c.data||[]; state.txns=t.data||[]; state.codes=k.data||[];
-  try{ await loadInvoices(); }catch(e){ state.invoicesError=String(e); }
   render();
   if(window.handlePendingLog) handlePendingLog();
 }
@@ -693,6 +695,7 @@ function emptyBox(t,s){ return `<div class="empty"><svg viewBox="0 0 24 24" fill
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
 
 /* ---------- CUSTOMER DRAWER ---------- */
+const PHOTOS={}; // ID photos, fetched once per customer when their profile is opened
 async function openCustomer(id){
   const c=state.customers.find(x=>x.id===id); if(!c) return;
   const txns=state.txns.filter(t=>t.customer_id===id);
@@ -738,8 +741,16 @@ async function openCustomer(id){
     openTxModal(c, txns[Number(btn.dataset.txi)]);
   }));
 
+  (async()=>{ // photos load in the background so the profile opens instantly
   // Display base64 photos stored in database
   const docsEl=$('docs');
+  if(!PHOTOS[c.id]){
+    const r=await sb.from('customers').select('doc_front_b64,doc_back_b64').eq('id',c.id).maybeSingle();
+    if(r.error){ if(docsEl.isConnected) docsEl.innerHTML='<div class="doc ph">Photos could not load.<br>Close and reopen to try again.</div>'; return; }
+    PHOTOS[c.id]=r.data||{};
+  }
+  if(!docsEl.isConnected) return;
+  Object.assign(c, PHOTOS[c.id]||{});
   const imgs=[];
   if(c.doc_front_b64) imgs.push(['Front', c.doc_front_b64]);
   else if(c.doc_front_path) imgs.push(['Front', null]);
@@ -753,6 +764,7 @@ async function openCustomer(id){
         : `<div class="doc ph">${lbl}<br>unavailable</div>`;
     }).join('');
   }
+  })().catch(()=>{ const d=$('docs'); if(d) d.innerHTML='<div class="doc ph">Photos could not load.</div>'; });
 
   $('delCust').addEventListener('click', async ()=>{
     const warn = txns.length
