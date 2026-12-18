@@ -1,4 +1,4 @@
-/* Assure Gold portal service worker: push notifications only */
+/* Assure Gold portal service worker: push notifications only (v2: tap opens the customer profile) */
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('push',e=>{
@@ -12,11 +12,11 @@ self.addEventListener('notificationclick',e=>{
   const url=new URL((e.notification.data&&e.notification.data.url)||'/portal.html',self.location.origin).href;
   e.waitUntil((async()=>{
     const all=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-    for(const c of all){
-      if(new URL(c.url).pathname.endsWith('/portal.html')){
-        try{ await c.focus(); }catch(_){}
-        c.postMessage({type:'open-log',url}); return;
-      }
+    const c=all.find(x=>new URL(x.url).pathname.endsWith('/portal.html'));
+    if(c){
+      // reload the open portal at the customer's link, so it never shows a stale or frozen screen
+      try{ const n=await c.navigate(url); if(n){ try{ await n.focus(); }catch(_){} return; } }catch(_){}
+      try{ await c.focus(); c.postMessage({type:'open-log',url}); return; }catch(_){}
     }
     await self.clients.openWindow(url);
   })());
