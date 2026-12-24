@@ -880,6 +880,7 @@ function generateExcelReport(){
     'Date': fmtDateShort(t.txn_date||t.created_at),
     'Transaction': t.txn_type==='buy' ? 'Buy Back' : 'Sale',
     'Item': t.item||'',
+    'Weight (g)': Number(t.weight_g)>0 ? Number(t.weight_g) : null,
     'Amount': Number(t.amount_sgd)||0,
     'Buyers name': nameFor(t.customer_id),
     'Country': t.country||'',
